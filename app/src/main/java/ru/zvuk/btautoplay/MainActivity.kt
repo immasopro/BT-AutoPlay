@@ -1,0 +1,204 @@
+package ru.zvuk.btautoplay
+
+import android.Manifest
+import android.bluetooth.BluetoothManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import ru.zvuk.btautoplay.databinding.ActivityMainBinding
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var adapter: DevicesAdapter
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val denied = result.filterValues { !it }.keys
+        if (denied.isNotEmpty()) {
+            EventLog.add("Отклонены разрешения: ${denied.joinToString()}")
+            Toast.makeText(this, "Нужны Bluetooth и уведомления", Toast.LENGTH_LONG).show()
+        } else {
+            EventLog.add("Разрешения выданы")
+            refreshDevices()
+            syncService()
+        }
+        updateStatus()
+    }
+
+    private val logListener: () -> Unit = {
+        runOnUiThread { binding.logText.text = EventLog.text() }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Prefs.init(this)
+        EventLog.init(this)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        adapter = DevicesAdapter { mac, selected ->
+            val set = Prefs.selectedMacs().toMutableSet()
+            if (selected) set += mac.uppercase() else set.remove(mac.uppercase())
+            Prefs.setSelectedMacs(set)
+            EventLog.add(if (selected) "Добавлен триггер $mac" else "Убран триггер $mac")
+            refreshDevices()
+        }
+        binding.devicesList.layoutManager = LinearLayoutManager(this)
+        binding.devicesList.adapter = adapter
+
+        binding.enabledSwitch.isChecked = Prefs.enabled
+        binding.delayInput.setText(Prefs.delayMs.toString())
+
+        binding.enabledSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.enabled = isChecked
+            EventLog.add(if (isChecked) "Автозапуск включён" else "Автозапуск выключен")
+            syncService()
+            updateStatus()
+        }
+
+        binding.refreshDevicesButton.setOnClickListener {
+            ensureRuntimePermissions()
+            refreshDevices()
+        }
+
+        binding.testButton.setOnClickListener {
+            saveDelayFromUi()
+            MediaKick.kick(this, "ручной тест")
+        }
+
+        binding.permissionsButton.setOnClickListener {
+            openAppSettings()
+        }
+
+        binding.clearLogButton.setOnClickListener {
+            EventLog.clear()
+            binding.logText.text = EventLog.text()
+        }
+
+        binding.delayInput.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveDelayFromUi()
+        }
+
+        ensureRuntimePermissions()
+        refreshDevices()
+        syncService()
+        updateStatus()
+        binding.logText.text = EventLog.text()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        EventLog.addListener(logListener)
+        binding.logText.text = EventLog.text()
+    }
+
+    override fun onStop() {
+        saveDelayFromUi()
+        EventLog.removeListener(logListener)
+        super.onStop()
+    }
+
+    private fun saveDelayFromUi() {
+        val value = binding.delayInput.text?.toString()?.toLongOrNull() ?: return
+        Prefs.delayMs = value
+        binding.delayInput.setText(Prefs.delayMs.toString())
+    }
+
+    private fun syncService() {
+        if (Prefs.enabled) {
+            BtMonitorService.start(this)
+        } else {
+            // Keep service optional when disabled — stop to reduce battery noise.
+            BtMonitorService.stop(this)
+        }
+    }
+
+    private fun updateStatus() {
+        val selected = Prefs.selectedMacs().size
+        val service = if (Prefs.enabled) "служба должна работать" else "служба остановлена"
+        binding.statusText.text =
+            "Target: ${Prefs.TARGET_PACKAGE}\nВыбрано устройств: $selected · $service"
+    }
+
+    private fun refreshDevices() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            adapter.submit(emptyList())
+            EventLog.add("Нет BLUETOOTH_CONNECT — список устройств пуст")
+            return
+        }
+
+        val adapterBt = getSystemService(BluetoothManager::class.java)?.adapter
+        if (adapterBt == null) {
+            adapter.submit(emptyList())
+            EventLog.add("Bluetooth недоступен на устройстве")
+            return
+        }
+
+        val bonded = try {
+            adapterBt.bondedDevices.orEmpty()
+        } catch (t: SecurityException) {
+            EventLog.add("Нет доступа к bonded: ${t.message}")
+            emptySet()
+        }
+
+        val selected = Prefs.selectedMacs()
+        val items = bonded
+            .map { device ->
+                val mac = device.address.uppercase()
+                val name = try {
+                    device.name?.takeIf { it.isNotBlank() } ?: "Без имени"
+                } catch (_: SecurityException) {
+                    "Без имени"
+                }
+                BtDeviceItem(name = name, mac = mac, selected = selected.contains(mac))
+            }
+            .sortedWith(compareByDescending<BtDeviceItem> { it.selected }.thenBy { it.name.lowercase() })
+
+        adapter.submit(items)
+        updateStatus()
+        if (items.isEmpty()) {
+            EventLog.add("Сопряжённых BT-устройств нет")
+        }
+    }
+
+    private fun ensureRuntimePermissions() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            needed += Manifest.permission.BLUETOOTH_CONNECT
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            needed += Manifest.permission.POST_NOTIFICATIONS
+        }
+        val missing = needed.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            permissionLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    private fun openAppSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null)
+        )
+        startActivity(intent)
+        Toast.makeText(
+            this,
+            "Включите автозапуск и фон без ограничений",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
