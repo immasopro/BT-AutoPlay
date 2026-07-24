@@ -9,6 +9,9 @@ Community-утилита для Vivo X200 Ultra (CN / OriginOS) и похожи�
 - Application ID: `ru.zvuk.btautoplay`
 - Плеер: **`com.spotify.music`** (модальная сборка Звука с подменой package)
 
+Мод Звука (package как у Spotify):  
+https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
+
 > Если установлен **оригинальный Spotify**, AutoPlay может запустить его вместо мода Звука. Не проверялось — на время теста Spotify лучше удалить.
 
 ## Что умеет
@@ -21,7 +24,7 @@ Community-утилита для Vivo X200 Ultra (CN / OriginOS) и похожи�
 
 ## Установка и разрешения (как у MiCTS)
 
-1. Установите мод Звука с package `com.spotify.music`.
+1. Установите [мод Звука](https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582) с package `com.spotify.music`.
 2. Установите `Zvuk BT AutoPlay`.
 3. Выдайте:
    - уведомления;
@@ -52,3 +55,5 @@ APK: `app/build/outputs/apk/release/app-release-unsigned.apk`
 ## Лицензия
 
 Для сообщества 4PDA / личного использования. Без гарантий.
+
+Собрано с помощью AI в Cursor на модели **Cursor Grok 4.5** — community-утилита, не «продукт с поддержкой». Тестируйте и пишите в Issues / на 4PDA.
