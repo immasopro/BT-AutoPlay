@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BT AutoPlay — экран настроек</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --panel: #121212;
+      --surface: #1e1e1e;
+      --text: #f5f5f5;
+      --muted: #b0b0b0;
+      --accent: #4caf50;
+      --line: #3a3f46;
+      --c1: #4caf50;
+      --c2: #42a5f5;
+      --c3: #26c6da;
+      --c4: #7e57c2;
+      --c5: #ffb74d;
+      --c6: #ef5350;
+      --c7: #66bb6a;
+      --c8: #29b6f6;
+      --c9: #ab47bc;
+      --c10: #ffa726;
+      --c11: #78909c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Roboto", system-ui, sans-serif;
+      min-height: 100vh;
+    }
+    .page {
+      width: 1680px;
+      padding: 48px 56px 64px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 36px;
+      gap: 24px;
+    }
+    .header h1 {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .header p {
+      color: var(--muted);
+      font-size: 15px;
+      max-width: 520px;
+      line-height: 1.45;
+      text-align: right;
+    }
+    .badge-ver {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #1b2a1c;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 420px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+    .col { display: flex; flex-direction: column; gap: 14px; }
+    .callout {
+      background: #15181d;
+      border: 1px solid #252a31;
+      border-radius: 14px;
+      padding: 14px 16px 14px 14px;
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 12px;
+      align-items: start;
+      box-shadow: 0 8px 24px rgba(0,0,0,.25);
+    }
+    .callout.right { grid-template-columns: 1fr 28px; }
+    .callout.right .num { order: 2; }
+    .callout.right .body { order: 1; text-align: right; }
+    .num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0b0d10;
+      flex-shrink: 0;
+    }
+    .callout h3 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      line-height: 1.25;
+    }
+    .callout p {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .callout .tag {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #22262c;
+      color: #cfd8dc;
+    }
+    .callout .tag.play { color: #a5d6a7; background: #1b2a1c; }
+    .callout .tag.noplay { color: #90caf9; background: #142033; }
+    .n1 { background: var(--c1); }
+    .n2 { background: var(--c2); }
+    .n3 { background: var(--c3); }
+    .n4 { background: var(--c4); }
+    .n5 { background: var(--c5); }
+    .n6 { background: var(--c6); }
+    .n7 { background: var(--c7); }
+    .n8 { background: var(--c8); }
+    .n9 { background: var(--c9); }
+    .n10 { background: var(--c10); }
+    .n11 { background: var(--c11); }
+
+    .phone-wrap {
+      position: sticky;
+      top: 24px;
+      display: flex;
+      justify-content: center;
+    }
+    .phone {
+      width: 400px;
+      background: var(--panel);
+      border: 2px solid #2a2f36;
+      border-radius: 28px;
+      padding: 18px 0 22px;
+      box-shadow:
+        0 0 0 8px #1a1d22,
+        0 30px 80px rgba(0,0,0,.55);
+      overflow: hidden;
+    }
+    .phone-bar {
+      height: 10px;
+      display: flex;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+    .phone-bar span {
+      width: 96px;
+      height: 6px;
+      border-radius: 999px;
+      background: #2a2f36;
+    }
+    .screen {
+      padding: 8px 16px 12px;
+      color: var(--text);
+    }
+    .app-title {
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .status {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.35;
+      white-space: pre-line;
+    }
+    .row {
+      position: relative;
+      margin-top: 14px;
+      padding: 10px 10px 10px 8px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+    }
+    .row.hl {
+      background: rgba(255,255,255,.03);
+      border-color: #2a3038;
+    }
+    .row.nested {
+      margin-left: 12px;
+      border-left: 2px solid #2e3640;
+      padding-left: 12px;
+    }
+    .switch-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .switch-line .label {
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.25;
+      padding-right: 8px;
+    }
+    .toggle {
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: #3a3f46;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .toggle.on { background: var(--accent); }
+    .toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      transition: left .15s;
+    }
+    .toggle.on::after { left: 21px; }
+    .hint {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .marker {
+      position: absolute;
+      top: 8px;
+      right: -6px;
+      transform: translateX(50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0b0d10;
+      z-index: 2;
+      box-shadow: 0 0 0 3px rgba(18,18,18,.9);
+    }
+    .row.left-mark .marker {
+      left: -6px;
+      right: auto;
+      transform: translateX(-50%);
+    }
+    .section-title {
+      margin-top: 18px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .field-label {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .input {
+      margin-top: 4px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid #3a3f46;
+      color: var(--text);
+      font-size: 15px;
+      padding: 6px 2px;
+      width: 100%;
+    }
+    .target-card {
+      margin-top: 8px;
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .target-card strong { font-size: 15px; display: block; }
+    .target-card span { font-size: 11px; color: var(--muted); }
+    .btn {
+      margin-top: 8px;
+      width: 100%;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      border: 1px solid #3a4a3c;
+      color: var(--accent);
+      background: transparent;
+    }
+    .btn.filled {
+      background: #2e7d32;
+      border-color: #2e7d32;
+      color: #fff;
+    }
+    .btn.ghost {
+      border: none;
+      color: var(--accent);
+      background: transparent;
+      font-weight: 600;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .devices {
+      margin-top: 8px;
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 8px;
+      min-height: 88px;
+    }
+    .device {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border-radius: 6px;
+    }
+    .device + .device { margin-top: 2px; }
+    .check {
+      width: 18px;
+      height: 18px;
+      border-radius: 3px;
+      border: 2px solid #666;
+      background: transparent;
+      flex-shrink: 0;
+    }
+    .check.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      position: relative;
+    }
+    .check.on::after {
+      content: "";
+      position: absolute;
+      left: 4px;
+      top: 1px;
+      width: 5px;
+      height: 9px;
+      border: solid #fff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .device .name { font-size: 13px; font-weight: 600; }
+    .device .mac { font-size: 11px; color: var(--muted); }
+    .log-box {
+      margin-top: 8px;
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      color: var(--muted);
+      min-height: 56px;
+      line-height: 1.4;
+    }
+    .footer {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid #22262c;
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .legend {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .legend-item {
+      background: #15181d;
+      border: 1px solid #252a31;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .legend-item b { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="header">
+      <div>
+        <h1>BT AutoPlay — экран настроек</h1>
+        <div class="badge-ver">v1.2.6 · ru.btautoplay</div>
+      </div>
+      <p>
+        Агент для OriginOS/Vivo: поднимает выбранный плеер при BT
+        и держит его службу живой для Origin Player и кнопок магнитолы.
+      </p>
+    </div>
+
+    <div class="layout">
+      <!-- LEFT CALLOUTS -->
+      <div class="col">
+        <div class="callout">
+          <div class="num n1">1</div>
+          <div class="body">
+            <h3>Автозапуск при подключении BT</h3>
+            <p>При connect выбранного BT поднимает плеер и шлёт <b>Play</b>. Единственный режим с MEDIA_PLAY.</p>
+            <span class="tag play">с Play</span>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="num n2">2</div>
+          <div class="body">
+            <h3>Запускать службу плеера</h3>
+            <p>Keeper: держит службу «тёплой» для Origin Player / кнопок гарнитуры. Без авто-Play.</p>
+            <span class="tag noplay">без Play</span>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="num n3">3</div>
+          <div class="body">
+            <h3>Автоперезапуск службы</h3>
+            <p>Если плеер убили (force-stop / bind died) — снова поднимает службу. Только служба, без Play.</p>
+            <span class="tag noplay">без Play</span>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="num n4">4</div>
+          <div class="body">
+            <h3>Задержка автоперезапуска</h3>
+            <p>Пауза перед перезапуском после падения службы. Диапазон 1–120 сек, по умолчанию 5.</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="num n5">5</div>
+          <div class="body">
+            <h3>Только при выбранном BT</h3>
+            <p>Автоперезапуск работает лишь пока подключена отмеченная магнитола/гарнитура — экономия батареи.</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="num n6">6</div>
+          <div class="body">
+            <h3>Открывать на весь экран</h3>
+            <p>Выкл. по умолчанию: только фон. Вкл., если после force-stop фонового старта недостаточно.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHONE -->
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="phone-bar"><span></span></div>
+          <div class="screen">
+            <div class="app-title">BT AutoPlay</div>
+            <div class="status">Target: com.spotify.music
+Выбрано устройств: 1 · служба работает (BT-play, keeper, restart 5s@BT) · NL: OK</div>
+
+            <div class="row hl left-mark">
+              <div class="marker n1">1</div>
+              <div class="switch-line">
+                <div class="label">Автозапуск при подключении BT</div>
+                <div class="toggle on"></div>
+              </div>
+            </div>
+
+            <div class="row hl left-mark">
+              <div class="marker n2">2</div>
+              <div class="switch-line">
+                <div class="label">Запускать службу выбранного плеера</div>
+                <div class="toggle on"></div>
+              </div>
+              <div class="hint">Держит плеер «тёплым» для Origin Player. Без MEDIA_PLAY.</div>
+            </div>
+
+            <div class="row nested hl left-mark">
+              <div class="marker n3">3</div>
+              <div class="switch-line">
+                <div class="label">Автоперезапуск службы плеера</div>
+                <div class="toggle on"></div>
+              </div>
+              <div class="hint">После force-stop / bind died — поднять снова. Без Play.</div>
+            </div>
+
+            <div class="row nested hl left-mark">
+              <div class="marker n4">4</div>
+              <div class="field-label" style="margin-top:0">Задержка автоперезапуска (сек)</div>
+              <div class="input">5</div>
+            </div>
+
+            <div class="row nested hl left-mark">
+              <div class="marker n5">5</div>
+              <div class="switch-line">
+                <div class="label">Автоперезапуск только при выбранном BT</div>
+                <div class="toggle on"></div>
+              </div>
+              <div class="hint">Только пока подключено отмеченное BT.</div>
+            </div>
+
+            <div class="row hl left-mark">
+              <div class="marker n6">6</div>
+              <div class="switch-line">
+                <div class="label">Открывать плеер на весь экран</div>
+                <div class="toggle"></div>
+              </div>
+              <div class="hint">Выкл.: старт только через службу / media в фоне.</div>
+            </div>
+
+            <div class="row hl">
+              <div class="marker n7">7</div>
+              <div class="section-title" style="margin-top:0">Целевое приложение</div>
+              <div class="hint">Плеер для BT AutoPlay и keeper. По умолчанию — мод Звука.</div>
+              <div class="target-card">
+                <strong>Spotify</strong>
+                <span>com.spotify.music</span>
+              </div>
+              <div class="btn">Выбрать приложение</div>
+            </div>
+
+            <div class="row hl">
+              <div class="marker n8">8</div>
+              <div class="field-label" style="margin-top:0">Задержка перед Play (мс)</div>
+              <div class="input">1500</div>
+            </div>
+
+            <div class="row hl">
+              <div class="marker n9">9</div>
+              <div class="section-title" style="margin-top:0">BT-устройства (сопряжённые)</div>
+              <div class="hint">Отметьте магнитолу / наушники для AutoPlay.</div>
+              <div class="devices">
+                <div class="device">
+                  <div class="check on"></div>
+                  <div>
+                    <div class="name">Car Audio</div>
+                    <div class="mac">AA:BB:CC:DD:EE:01</div>
+                  </div>
+                </div>
+                <div class="device">
+                  <div class="check"></div>
+                  <div>
+                    <div class="name">WH-1000XM5</div>
+                    <div class="mac">11:22:33:44:55:66</div>
+                  </div>
+                </div>
+              </div>
+              <div class="btn-row">
+                <div class="btn">Обновить</div>
+                <div class="btn filled">Тест Play</div>
+              </div>
+            </div>
+
+            <div class="row hl">
+              <div class="marker n10">10</div>
+              <div class="btn ghost" style="margin-top:0">Открыть настройки приложения</div>
+              <div class="btn ghost">Доступ к уведомлениям (MediaSession)</div>
+              <div class="hint">Уведомления, автозапуск, фон без ограничений + Notification Listener.</div>
+            </div>
+
+            <div class="row hl">
+              <div class="marker n11">11</div>
+              <div class="section-title" style="margin-top:0">Лог</div>
+              <div class="log-box">10:02:11 BT connected Car Audio
+10:02:12 kick target com.spotify.music
+10:02:13 MEDIA_PLAY sent</div>
+              <div class="btn ghost">Очистить лог</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT CALLOUTS -->
+      <div class="col">
+        <div class="callout right">
+          <div class="num n7">7</div>
+          <div class="body">
+            <h3>Целевое приложение</h3>
+            <p>Какой плеер поднимать и держать. Для мода Звука обычно <b>com.spotify.music</b>.</p>
+          </div>
+        </div>
+
+        <div class="callout right">
+          <div class="num n8">8</div>
+          <div class="body">
+            <h3>Задержка перед Play</h3>
+            <p>Пауза после BT-connect перед командой Play — дать плееру успеть подняться. Только для режима ①.</p>
+          </div>
+        </div>
+
+        <div class="callout right">
+          <div class="num n9">9</div>
+          <div class="body">
+            <h3>Список BT + Тест Play</h3>
+            <p>Отметьте нужные устройства. <b>Тест Play</b> — ручная проверка kick+Play без реального connect.</p>
+          </div>
+        </div>
+
+        <div class="callout right">
+          <div class="num n10">10</div>
+          <div class="body">
+            <h3>Разрешения</h3>
+            <p>Системные настройки приложения + <b>Notification Listener</b> для доступа к MediaSession (обязательно).</p>
+          </div>
+        </div>
+
+        <div class="callout right">
+          <div class="num n11">11</div>
+          <div class="body">
+            <h3>Лог</h3>
+            <p>Журнал событий агента: BT connect, kick, Play, rebind. Удобно при отладке на OriginOS.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><b>Базовый сценарий для авто:</b> целевой плеер → Notification Listener → ① + ② + ③ + ⑤.</div>
+      <div class="legend-item"><b>MEDIA_PLAY</b> уходит только из «Автозапуск при подключении BT» и кнопки «Тест Play».</div>
+      <div class="legend-item"><b>Vivo/OriginOS:</b> выдайте автозапуск и фон без ограничений, иначе систему легко убьёт keeper.</div>
+    </div>
+
+    <div class="footer">
+      <span>BT AutoPlay · community-утилита для OriginOS / 4PDA</span>
+      <span>Схема UI соответствует v1.2.6</span>
+    </div>
+  </div>
+</body>
+</html>

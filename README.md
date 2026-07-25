@@ -1,38 +1,31 @@
-# Zvuk BT AutoPlay
+# BT AutoPlay
 
 Community-утилита для Vivo X200 Ultra (CN / OriginOS) и похожих прошивок.
 
-**Идея:** при подключении выбранного Bluetooth-устройства (магнитола, гарнитура) приложение поднимает плеер и отправляет Play — чтобы сессия ожила и дальше работали кнопки AVRCP.
+**Идея:** агент вокруг выбранного плеера (мод Звука / `com.spotify.music` и др.):
+1. при подключении выбранного BT поднимает плеер и шлёт Play;
+2. (опционально) держит MediaBrowserService плеера живым, чтобы **Origin Player** и AVRCP могли слать команды без ручного открытия приложения.
 
-## Target в v1.0
+## Target в v1.2.6
 
-- Application ID: `ru.zvuk.btautoplay`
-- Плеер: **`com.spotify.music`** (модальная сборка Звука с подменой package)
+- Application ID: `ru.btautoplay`
+- **MEDIA_PLAY только** у «Автозапуск при подключении BT»
+- Keeper / автоперезапуск — только подъём службы (без Play)
+- UI: материнский «Запускать службу…» → дети: автоперезапуск (+задержка) и «только при выбранном BT»
+- Фоновый старт без fullscreen (опционально разрешить UI)
 
-Мод Звука (package как у Spotify):  
-https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
+Скачать: https://github.com/immasopro/BT-AutoPlay/releases/tag/v1.2.6  
+APK: https://github.com/immasopro/BT-AutoPlay/releases/download/v1.2.6/BT-AutoPlay-1.2.6.apk
 
-> Если установлен **оригинальный Spotify**, AutoPlay может запустить его вместо мода Звука. Не проверялось — на время теста Spotify лучше удалить.
+Также в репо: [`releases/BT-AutoPlay-1.2.6.apk`](releases/BT-AutoPlay-1.2.6.apk)
 
-## Что умеет
+## Экран настроек (аннотированный)
 
-- список **сопряжённых** BT-устройств с выбором галочками;
-- foreground-служба + автозапуск после перезагрузки;
-- задержка перед Play (по умолчанию 2500 мс);
-- ручной «Тест Play»;
-- лог событий.
+Краткий мануал по опциям UI:
 
-## Установка и разрешения (как у MiCTS)
+![BT AutoPlay — экран настроек](docs/settings-annotated.png)
 
-1. Установите [мод Звука](https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582) с package `com.spotify.music`.
-2. Установите `Zvuk BT AutoPlay`.
-3. Выдайте:
-   - уведомления;
-   - Bluetooth (Nearby devices);
-   - **автозапуск**;
-   - **фон без ограничений** / игнор оптимизации батареи.
-4. В приложении отметьте магнитолу, включите тумблер автозапуска.
-5. Один раз вручную запустите Звук и проверьте фон/уведомления у самого плеера.
+Исходник макета: [`docs/settings-annotated.html`](docs/settings-annotated.html)
 
 ## Сборка
 
@@ -47,10 +40,10 @@ APK: `app/build/outputs/apk/release/app-release-unsigned.apk`
 
 ## Ограничения
 
-- Не заменяет whitelist OriginOS (остров/шторка) — это решается модом package плеера.
-- Не эмулирует полноценный media-bridge.
-- Vivo может убить службу при жёсткой очистке RAM — тогда снова нужны автозапуск/фон.
-- После force-stop плеера холодный старт может не сработать, пока плеер не откроют вручную.
+- Origin Player whitelist по package плеера не обходится — для Звука нужен мод с `com.spotify.music`.
+- Keeper поднимает/биндит MediaBrowserService; если у плеера его нет, делается throttled cold-wake Activity.
+- Vivo может убить службу при жёсткой очистке RAM — нужны автозапуск/фон.
+- Cross-app `startService` часто запрещён системой — основной путь именно MediaBrowser bind.
 
 ## Лицензия
 

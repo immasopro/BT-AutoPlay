@@ -1,4 +1,4 @@
-package ru.zvuk.btautoplay
+package ru.btautoplay
 
 import android.Manifest
 import android.bluetooth.BluetoothManager
@@ -13,7 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
-import ru.zvuk.btautoplay.databinding.ActivityMainBinding
+import ru.btautoplay.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
@@ -34,6 +34,16 @@ class MainActivity : AppCompatActivity() {
         updateStatus()
     }
 
+    private val pickTargetLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        refreshTargetLabel()
+        updateStatus()
+        if (Prefs.shouldRunService()) {
+            BtMonitorService.refreshKeeper(this)
+        }
+    }
+
     private val logListener: () -> Unit = {
         runOnUiThread { binding.logText.text = EventLog.text() }
     }
@@ -44,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         EventLog.init(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyEdgeToEdgeInsets(binding.root)
 
         adapter = DevicesAdapter { mac, selected ->
             val set = Prefs.selectedMacs().toMutableSet()
@@ -56,13 +67,70 @@ class MainActivity : AppCompatActivity() {
         binding.devicesList.adapter = adapter
 
         binding.enabledSwitch.isChecked = Prefs.enabled
+        binding.keepPlayerServiceSwitch.isChecked = Prefs.keepPlayerService
+        binding.autoRestartPlayerSwitch.isChecked = Prefs.autoRestartPlayer
+        binding.autoRestartOnlyWhenBtSwitch.isChecked = Prefs.autoRestartOnlyWhenBtConnected
+        binding.allowForegroundLaunchSwitch.isChecked = Prefs.allowForegroundLaunch
         binding.delayInput.setText(Prefs.delayMs.toString())
+        binding.autoRestartDelayInput.setText(Prefs.autoRestartDelaySec.toString())
+        updateKeeperChildrenVisibility()
 
         binding.enabledSwitch.setOnCheckedChangeListener { _, isChecked ->
             Prefs.enabled = isChecked
-            EventLog.add(if (isChecked) "Автозапуск включён" else "Автозапуск выключен")
+            EventLog.add(if (isChecked) "Автозапуск BT включён" else "Автозапуск BT выключен")
             syncService()
             updateStatus()
+        }
+
+        binding.keepPlayerServiceSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.keepPlayerService = isChecked
+            EventLog.add(
+                if (isChecked) "Keeper плеера включён" else "Keeper плеера выключен"
+            )
+            updateKeeperChildrenVisibility()
+            syncService()
+            updateStatus()
+        }
+
+        binding.autoRestartPlayerSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.autoRestartPlayer = isChecked
+            EventLog.add(
+                if (isChecked) {
+                    "Автоперезапуск плеера включён (${Prefs.autoRestartDelaySec} с)"
+                } else {
+                    "Автоперезапуск плеера выключен"
+                }
+            )
+            updateKeeperChildrenVisibility()
+            updateStatus()
+        }
+
+        binding.autoRestartOnlyWhenBtSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.autoRestartOnlyWhenBtConnected = isChecked
+            EventLog.add(
+                if (isChecked) {
+                    "Автоперезапуск только при выбранном BT"
+                } else {
+                    "Автоперезапуск без привязки к BT"
+                }
+            )
+            updateStatus()
+        }
+
+        binding.allowForegroundLaunchSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.allowForegroundLaunch = isChecked
+            EventLog.add(
+                if (isChecked) {
+                    "Разрешён вывод плеера на весь экран"
+                } else {
+                    "Только фоновый старт плеера (без UI)"
+                }
+            )
+            updateStatus()
+        }
+
+        binding.pickTargetButton.setOnClickListener {
+            pickTargetLauncher.launch(Intent(this, TargetAppPickerActivity::class.java))
         }
 
         binding.refreshDevicesButton.setOnClickListener {
@@ -79,6 +147,16 @@ class MainActivity : AppCompatActivity() {
             openAppSettings()
         }
 
+        binding.notificationListenerButton.setOnClickListener {
+            MediaNotificationListener.openSettings(this)
+            Toast.makeText(
+                this,
+                "Включите BT AutoPlay в списке доступа к уведомлениям",
+                Toast.LENGTH_LONG
+            ).show()
+            EventLog.add("Открыты настройки Notification Listener")
+        }
+
         binding.clearLogButton.setOnClickListener {
             EventLog.clear()
             binding.logText.text = EventLog.text()
@@ -87,9 +165,13 @@ class MainActivity : AppCompatActivity() {
         binding.delayInput.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) saveDelayFromUi()
         }
+        binding.autoRestartDelayInput.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveAutoRestartDelayFromUi()
+        }
 
         ensureRuntimePermissions()
         refreshDevices()
+        refreshTargetLabel()
         syncService()
         updateStatus()
         binding.logText.text = EventLog.text()
@@ -99,10 +181,13 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         EventLog.addListener(logListener)
         binding.logText.text = EventLog.text()
+        refreshTargetLabel()
+        updateStatus()
     }
 
     override fun onStop() {
         saveDelayFromUi()
+        saveAutoRestartDelayFromUi()
         EventLog.removeListener(logListener)
         super.onStop()
     }
@@ -113,20 +198,62 @@ class MainActivity : AppCompatActivity() {
         binding.delayInput.setText(Prefs.delayMs.toString())
     }
 
+    private fun saveAutoRestartDelayFromUi() {
+        val value = binding.autoRestartDelayInput.text?.toString()?.toLongOrNull() ?: return
+        Prefs.autoRestartDelaySec = value
+        binding.autoRestartDelayInput.setText(Prefs.autoRestartDelaySec.toString())
+    }
+
+    private fun updateKeeperChildrenVisibility() {
+        val keeperOn = Prefs.keepPlayerService
+        binding.keeperChildrenGroup.visibility =
+            if (keeperOn) android.view.View.VISIBLE else android.view.View.GONE
+        binding.autoRestartDelayGroup.visibility =
+            if (keeperOn && Prefs.autoRestartPlayer) {
+                android.view.View.VISIBLE
+            } else {
+                android.view.View.GONE
+            }
+    }
+
     private fun syncService() {
-        if (Prefs.enabled) {
+        if (Prefs.shouldRunService()) {
             BtMonitorService.start(this)
         } else {
-            // Keep service optional when disabled — stop to reduce battery noise.
             BtMonitorService.stop(this)
         }
     }
 
     private fun updateStatus() {
         val selected = Prefs.selectedMacs().size
-        val service = if (Prefs.enabled) "служба должна работать" else "служба остановлена"
+        val modes = buildList {
+            if (Prefs.enabled) add("BT-play")
+            if (Prefs.keepPlayerService) add("keeper")
+            if (Prefs.autoRestartPlayer) {
+                val gate = if (Prefs.autoRestartOnlyWhenBtConnected) "@BT" else ""
+                add("restart ${Prefs.autoRestartDelaySec}s$gate")
+            }
+        }.joinToString("+").ifBlank { "idle" }
+        val service = if (Prefs.shouldRunService()) "служба работает ($modes)" else "служба остановлена"
+        val notif = if (MediaNotificationListener.isEnabled(this)) {
+            "NL: ok"
+        } else {
+            "NL: выкл"
+        }
         binding.statusText.text =
-            "Target: ${Prefs.TARGET_PACKAGE}\nВыбрано устройств: $selected · $service"
+            "Target: ${Prefs.targetPackage}\nВыбрано устройств: $selected · $service · $notif"
+    }
+
+    private fun refreshTargetLabel() {
+        val pkg = Prefs.targetPackage
+        val label = try {
+            val info = packageManager.getApplicationInfo(pkg, 0)
+            packageManager.getApplicationLabel(info)?.toString() ?: pkg
+        } catch (_: PackageManager.NameNotFoundException) {
+            "$pkg (не установлено)"
+        }
+        binding.targetAppLabel.text = label
+        binding.targetAppPackage.text = pkg
     }
 
     private fun refreshDevices() {

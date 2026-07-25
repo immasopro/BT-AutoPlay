@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Zvuk-BT-AutoPlay"
+rootProject.name = "BT-AutoPlay"
 include(":app")

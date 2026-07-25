@@ -1,11 +1,9 @@
-package ru.zvuk.btautoplay
+package ru.btautoplay
 
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -16,18 +14,21 @@ object MediaKick {
 
     fun kick(context: Context, reason: String) {
         val app = context.applicationContext
-        EventLog.add("Kick ($reason) → ${Prefs.TARGET_PACKAGE}")
+        val targetPackage = Prefs.targetPackage
+        EventLog.add("Kick ($reason) → $targetPackage")
 
-        if (!isPackageInstalled(app, Prefs.TARGET_PACKAGE)) {
-            EventLog.add("Пакет ${Prefs.TARGET_PACKAGE} не установлен")
+        if (!isPackageInstalled(app, targetPackage)) {
+            EventLog.add("Пакет $targetPackage не установлен")
             return
         }
 
-        launchTarget(app)
+        // Background wake by default; fullscreen Activity only if user allowed it.
+        PlayerBackgroundWake.wake(app, targetPackage, reason)
+
         val delay = Prefs.delayMs
         EventLog.add("Жду ${delay} мс перед Play")
         mainHandler.postDelayed({
-            sendPlay(app)
+            sendPlay(app, targetPackage)
         }, delay)
     }
 
@@ -40,45 +41,23 @@ object MediaKick {
         }
     }
 
-    private fun launchTarget(context: Context) {
-        val launch = context.packageManager.getLaunchIntentForPackage(Prefs.TARGET_PACKAGE)
-        if (launch == null) {
-            EventLog.add("Нет launch Intent для ${Prefs.TARGET_PACKAGE}")
-            return
-        }
-        launch.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-        )
-        try {
-            context.startActivity(launch)
-            EventLog.add("Запустил приложение")
-        } catch (t: Throwable) {
-            EventLog.add("Не удалось открыть Activity: ${t.message}")
-        }
-    }
-
-    private fun sendPlay(context: Context) {
+    private fun sendPlay(context: Context, targetPackage: String) {
         var playedViaSession = false
         try {
-            val msm = context.getSystemService(MediaSessionManager::class.java)
-            val controllers: List<MediaController> =
-                msm?.getActiveSessions(null).orEmpty()
-            val target = controllers.firstOrNull {
-                it.packageName == Prefs.TARGET_PACKAGE
-            }
-            if (target != null) {
-                target.transportControls.play()
+            val session = MediaNotificationListener.activeSessionsFor(context, targetPackage)
+            if (session != null) {
+                session.transportControls.play()
                 playedViaSession = true
-                EventLog.add("Play через MediaController (${target.packageName})")
+                EventLog.add("Play через MediaSession (${session.packageName})")
+            } else if (!MediaNotificationListener.isEnabled(context)) {
+                EventLog.add("MediaSession: нужен Notification Listener")
             } else {
                 EventLog.add("Активная MediaSession плеера пока не найдена")
             }
         } catch (t: Throwable) {
-            EventLog.add("MediaController недоступен: ${t.message}")
+            EventLog.add("MediaSession недоступен: ${t.message}")
         }
 
-        // Always also dispatch media key as fallback / kick for apps without session yet.
         try {
             val am = context.getSystemService(AudioManager::class.java)
             val now = SystemClock.uptimeMillis()
