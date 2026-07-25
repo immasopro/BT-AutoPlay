@@ -22,6 +22,7 @@ class BtMonitorService : Service() {
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
                 Prefs.KEY_KEEP_PLAYER_SERVICE,
+                Prefs.KEY_AUTO_RESTART_PLAYER,
                 Prefs.KEY_TARGET_PACKAGE,
                 Prefs.KEY_ENABLED -> {
                     syncPlayerKeeper(force = key == Prefs.KEY_TARGET_PACKAGE)
@@ -163,8 +164,12 @@ class BtMonitorService : Service() {
     private fun notificationText(): String {
         val bt = Prefs.enabled
         val keeper = Prefs.keepPlayerService
+        val restart = Prefs.autoRestartPlayer
         return when {
+            bt && keeper && restart ->
+                getString(R.string.service_notification_bt_keeper_restart)
             bt && keeper -> getString(R.string.service_notification_bt_and_keeper)
+            keeper && restart -> getString(R.string.service_notification_keeper_restart)
             bt -> getString(R.string.service_notification_text)
             keeper -> getString(R.string.service_notification_keeper)
             else -> getString(R.string.service_notification_disabled)

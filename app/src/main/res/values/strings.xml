@@ -6,10 +6,15 @@
     <string name="service_notification_text">Слушаю подключение выбранных BT-устройств</string>
     <string name="service_notification_keeper">Держу службу выбранного плеера для Origin Player</string>
     <string name="service_notification_bt_and_keeper">BT-триггер + служба плеера</string>
+    <string name="service_notification_keeper_restart">Служба плеера + автоперезапуск</string>
+    <string name="service_notification_bt_keeper_restart">BT + keeper + автоперезапуск</string>
     <string name="service_notification_disabled">Агент выключен</string>
     <string name="switch_bt_autoplay">Автозапуск при подключении BT</string>
     <string name="switch_keep_player_service">Запускать службу выбранного плеера</string>
     <string name="keep_player_service_hint">Держит выбранный плеер «тёплым» для Origin Player. Если у плеера только Android Auto MediaBrowser (как у мода Звука) — используется process bind + редкий cold wake, а не MediaBrowser-протокол.</string>
+    <string name="switch_auto_restart_player">Автоперезапуск службы плеера</string>
+    <string name="auto_restart_player_hint">Если плеер убили (force-stop / process bind died) — поднять снова через заданную задержку. Работает только вместе с «Запускать службу…».</string>
+    <string name="auto_restart_delay_label">Задержка автоперезапуска (сек)</string>
     <string name="target_package_note">Плеер для BT AutoPlay и для keeper-режима. По умолчанию: com.spotify.music (мод Звука).</string>
     <string name="pick_target_button">Выбрать приложение</string>
     <string name="pick_target_title">Целевое приложение</string>

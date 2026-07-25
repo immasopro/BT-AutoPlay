@@ -68,7 +68,9 @@ class MainActivity : AppCompatActivity() {
 
         binding.enabledSwitch.isChecked = Prefs.enabled
         binding.keepPlayerServiceSwitch.isChecked = Prefs.keepPlayerService
+        binding.autoRestartPlayerSwitch.isChecked = Prefs.autoRestartPlayer
         binding.delayInput.setText(Prefs.delayMs.toString())
+        binding.autoRestartDelayInput.setText(Prefs.autoRestartDelaySec.toString())
 
         binding.enabledSwitch.setOnCheckedChangeListener { _, isChecked ->
             Prefs.enabled = isChecked
@@ -83,6 +85,18 @@ class MainActivity : AppCompatActivity() {
                 if (isChecked) "Keeper плеера включён" else "Keeper плеера выключен"
             )
             syncService()
+            updateStatus()
+        }
+
+        binding.autoRestartPlayerSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.autoRestartPlayer = isChecked
+            EventLog.add(
+                if (isChecked) {
+                    "Автоперезапуск плеера включён (${Prefs.autoRestartDelaySec} с)"
+                } else {
+                    "Автоперезапуск плеера выключен"
+                }
+            )
             updateStatus()
         }
 
@@ -122,6 +136,9 @@ class MainActivity : AppCompatActivity() {
         binding.delayInput.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) saveDelayFromUi()
         }
+        binding.autoRestartDelayInput.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveAutoRestartDelayFromUi()
+        }
 
         ensureRuntimePermissions()
         refreshDevices()
@@ -141,6 +158,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         saveDelayFromUi()
+        saveAutoRestartDelayFromUi()
         EventLog.removeListener(logListener)
         super.onStop()
     }
@@ -149,6 +167,12 @@ class MainActivity : AppCompatActivity() {
         val value = binding.delayInput.text?.toString()?.toLongOrNull() ?: return
         Prefs.delayMs = value
         binding.delayInput.setText(Prefs.delayMs.toString())
+    }
+
+    private fun saveAutoRestartDelayFromUi() {
+        val value = binding.autoRestartDelayInput.text?.toString()?.toLongOrNull() ?: return
+        Prefs.autoRestartDelaySec = value
+        binding.autoRestartDelayInput.setText(Prefs.autoRestartDelaySec.toString())
     }
 
     private fun syncService() {
@@ -164,6 +188,7 @@ class MainActivity : AppCompatActivity() {
         val modes = buildList {
             if (Prefs.enabled) add("BT")
             if (Prefs.keepPlayerService) add("keeper")
+            if (Prefs.autoRestartPlayer) add("restart ${Prefs.autoRestartDelaySec}s")
         }.joinToString("+").ifBlank { "idle" }
         val service = if (Prefs.shouldRunService()) "служба работает ($modes)" else "служба остановлена"
         val notif = if (MediaNotificationListener.isEnabled(this)) {

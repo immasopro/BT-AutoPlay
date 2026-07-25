@@ -8,10 +8,12 @@ object Prefs {
 
     const val KEY_ENABLED = "enabled"
     const val KEY_KEEP_PLAYER_SERVICE = "keep_player_service"
+    const val KEY_AUTO_RESTART_PLAYER = "auto_restart_player"
     const val KEY_TARGET_PACKAGE = "target_package"
 
     private const val PREFS = "bt_autoplay"
     private const val KEY_DELAY_MS = "delay_ms"
+    private const val KEY_AUTO_RESTART_DELAY_SEC = "auto_restart_delay_sec"
     private const val KEY_MACS = "selected_macs"
 
     private lateinit var prefs: SharedPreferences
@@ -31,6 +33,21 @@ object Prefs {
     var keepPlayerService: Boolean
         get() = prefs.getBoolean(KEY_KEEP_PLAYER_SERVICE, false)
         set(value) = prefs.edit().putBoolean(KEY_KEEP_PLAYER_SERVICE, value).apply()
+
+    /**
+     * After the player process/service is force-stopped or bind dies,
+     * automatically bring it back (requires [keepPlayerService]).
+     */
+    var autoRestartPlayer: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_RESTART_PLAYER, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_RESTART_PLAYER, value).apply()
+
+    /** Delay before auto-restart after player death, in seconds. */
+    var autoRestartDelaySec: Long
+        get() = prefs.getLong(KEY_AUTO_RESTART_DELAY_SEC, 5L).coerceIn(1L, 120L)
+        set(value) = prefs.edit()
+            .putLong(KEY_AUTO_RESTART_DELAY_SEC, value.coerceIn(1L, 120L))
+            .apply()
 
     var delayMs: Long
         get() = prefs.getLong(KEY_DELAY_MS, 2500L).coerceIn(500L, 15000L)

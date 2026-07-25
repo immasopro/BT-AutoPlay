@@ -40,11 +40,24 @@ class PlayerServiceKeeper(private val appContext: Context) {
     private var candidates: List<ComponentName> = emptyList()
     private var lastBrowserProbeAt = 0L
     private var loggedMissingNotifListener = false
+    private var restartScheduled = false
 
     private enum class Mode {
         Idle,
         MediaBrowser,
         ProcessBind
+    }
+
+    private val autoRestartRunnable = Runnable {
+        restartScheduled = false
+        if (stopped || !Prefs.keepPlayerService || !Prefs.autoRestartPlayer) return@Runnable
+        EventLog.add("Keeper: автоперезапуск плеера сейчас")
+        // Force-stop clears the process — need a fresh cold wake.
+        lastColdWakeAt = 0L
+        lastEnsureAt = 0L
+        processBound = false
+        processBindInFlight = false
+        enterProcessBind(Prefs.targetPackage, allowColdWake = true)
     }
 
     private val watchdogRunnable = object : Runnable {
@@ -53,14 +66,13 @@ class PlayerServiceKeeper(private val appContext: Context) {
             when (mode) {
                 Mode.MediaBrowser -> {
                     if (browser?.isConnected != true) {
-                        ensureConnected(reason = "watchdog", allowColdWake = false)
+                        onPlayerLost("MediaBrowser lost")
                     }
                 }
                 Mode.ProcessBind -> {
-                    if (!processBound && !processBindInFlight) {
-                        EventLog.add("Keeper: process bind потерян — восстанавливаю")
-                        enterProcessBind(Prefs.targetPackage, allowColdWake = false)
-                    } else {
+                    if (!processBound && !processBindInFlight && !restartScheduled) {
+                        onPlayerLost("process bind lost (watchdog)")
+                    } else if (processBound) {
                         val now = System.currentTimeMillis()
                         if (now - lastBrowserProbeAt >= BROWSER_REPROBE_MS) {
                             lastBrowserProbeAt = now
@@ -81,7 +93,9 @@ class PlayerServiceKeeper(private val appContext: Context) {
         candidateIndex = 0
         mode = Mode.Idle
         loggedMissingNotifListener = false
+        restartScheduled = false
         mainHandler.removeCallbacks(watchdogRunnable)
+        mainHandler.removeCallbacks(autoRestartRunnable)
         ensureConnected(reason = "start", allowColdWake = true)
         mainHandler.postDelayed(watchdogRunnable, WATCHDOG_MS)
     }
@@ -89,6 +103,8 @@ class PlayerServiceKeeper(private val appContext: Context) {
     fun stop() {
         stopped = true
         mainHandler.removeCallbacks(watchdogRunnable)
+        mainHandler.removeCallbacks(autoRestartRunnable)
+        restartScheduled = false
         tearDown("stop")
     }
 
@@ -234,6 +250,7 @@ class PlayerServiceKeeper(private val appContext: Context) {
             override fun onConnectionSuspended() {
                 connecting = false
                 EventLog.add("Keeper: MediaBrowser suspended")
+                onPlayerLost("MediaBrowser suspended")
             }
 
             override fun onConnectionFailed() {
@@ -312,12 +329,14 @@ class PlayerServiceKeeper(private val appContext: Context) {
                 processBound = false
                 processBindInFlight = false
                 EventLog.add("Keeper: process bind disconnected")
+                onPlayerLost("disconnected")
             }
 
             override fun onBindingDied(name: ComponentName?) {
                 processBound = false
                 processBindInFlight = false
                 EventLog.add("Keeper: process bind died")
+                onPlayerLost("binding died")
             }
 
             override fun onNullBinding(name: ComponentName?) {
@@ -403,6 +422,29 @@ class PlayerServiceKeeper(private val appContext: Context) {
         }
     }
 
+    private fun onPlayerLost(reason: String) {
+        if (stopped || !Prefs.keepPlayerService) return
+        if (!Prefs.autoRestartPlayer) {
+            EventLog.add("Keeper: плеер потерян ($reason), автоперезапуск выключен")
+            return
+        }
+        scheduleAutoRestart(reason)
+    }
+
+    private fun scheduleAutoRestart(reason: String) {
+        if (restartScheduled) {
+            EventLog.add("Keeper: автоперезапуск уже запланирован ($reason)")
+            return
+        }
+        val delaySec = Prefs.autoRestartDelaySec
+        restartScheduled = true
+        mainHandler.removeCallbacks(autoRestartRunnable)
+        EventLog.add(
+            "Keeper: автоперезапуск через ${delaySec} с после: $reason"
+        )
+        mainHandler.postDelayed(autoRestartRunnable, delaySec * 1000L)
+    }
+
     private fun tryStartPlayerService(component: ComponentName) {
         try {
             appContext.startService(Intent().setComponent(component))
@@ -454,6 +496,8 @@ class PlayerServiceKeeper(private val appContext: Context) {
         connecting = false
         mode = Mode.Idle
         connectedPackage = null
+        restartScheduled = false
+        mainHandler.removeCallbacks(autoRestartRunnable)
         try {
             browser?.disconnect()
         } catch (_: Throwable) {
