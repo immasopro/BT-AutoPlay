@@ -16,11 +16,11 @@ class BootReceiver : BroadcastReceiver() {
         }
         Prefs.init(context)
         EventLog.init(context)
-        if (Prefs.enabled) {
+        if (Prefs.shouldRunService()) {
             EventLog.add("Boot/update: стартую службу")
             BtMonitorService.start(context)
         } else {
-            EventLog.add("Boot/update: автозапуск выключен")
+            EventLog.add("Boot/update: оба режима выключены")
         }
     }
 }

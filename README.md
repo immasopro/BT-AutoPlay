@@ -2,15 +2,19 @@
 
 Community-утилита для Vivo X200 Ultra (CN / OriginOS) и похожих прошивок.
 
-**Идея:** при подключении выбранного Bluetooth-устройства (магнитола, гарнитура) приложение поднимает выбранный плеер и отправляет Play — чтобы сессия ожила и дальше работали кнопки AVRCP.
+**Идея:** агент вокруг выбранного плеера (мод Звука / `com.spotify.music` и др.):
+1. при подключении выбранного BT поднимает плеер и шлёт Play;
+2. (опционально) держит MediaBrowserService плеера живым, чтобы **Origin Player** и AVRCP могли слать команды без ручного открытия приложения.
 
-## Target в v1.1.1
+## Target в v1.2.0
 
 - Application ID: `ru.btautoplay`
 - Имя: **BT AutoPlay**
-- Целевой плеер: выбирается в UI (по умолчанию `com.spotify.music` — мод Звука с подменой package)
+- Целевой плеер: выбирается в UI (по умолчанию `com.spotify.music`)
+- Режимы:
+  - **Автозапуск при подключении BT**
+  - **Запускать службу выбранного плеера** (MediaBrowser keeper для Origin Player)
 - BT-триггер: ACL + A2DP/Headset `CONNECTION_STATE_CHANGED`
-- UI: edge-to-edge insets — контент не заходит под status/navigation bar
 
 Мод Звука (package как у Spotify):  
 https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
@@ -19,37 +23,35 @@ https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
 
 ## Что умеет
 
-- выбор **целевого приложения** (любой launchable player);
-- список **сопряжённых** BT-устройств с выбором галочками;
-- foreground-служба + автозапуск после перезагрузки;
-- задержка перед Play (по умолчанию 2500 мс);
-- ручной «Тест Play»;
-- лог событий.
+- выбор **целевого приложения**;
+- BT AutoPlay при connect выбранных устройств;
+- keeper: bind к `MediaBrowserService` плеера + `prepare()`, watchdog reconnect;
+- foreground-служба + автозапуск после перезагрузки (если включён любой из двух режимов);
+- задержка перед Play, «Тест Play», лог.
 
 ## Установка и разрешения (как у MiCTS)
 
 1. (Опционально) Установите [мод Звука](https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582) с package `com.spotify.music`.
-2. Установите `BT AutoPlay` (`ru.btautoplay`). Это **новый** package — старое `ru.zvuk.btautoplay` можно удалить.
-3. Выдайте:
-   - уведомления;
-   - Bluetooth (Nearby devices);
-   - **автозапуск**;
-   - **фон без ограничений** / игнор оптимизации батареи.
-4. В приложении выберите целевой плеер, отметьте магнитолу, включите тумблер автозапуска.
-5. Один раз вручную запустите плеер и проверьте фон/уведомления у него самого.
+2. Установите `BT AutoPlay` (`ru.btautoplay`).
+3. Выдайте: уведомления, Bluetooth, **автозапуск**, **фон без ограничений**.
+4. Выберите целевой плеер.
+5. Включите нужные тумблеры:
+   - BT AutoPlay — для магнитолы;
+   - «Запускать службу…» — чтобы Origin Player в шторке видел сессию плеера.
+6. Один раз вручную откройте плеер / проверьте его фон.
 
 ## Готовый APK
 
 Скачать с Releases (кнопка Assets):  
-https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/tag/v1.1.1
+https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/tag/v1.2.0
 
 Прямая ссылка:  
-https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/download/v1.1.1/BT-AutoPlay-1.1.1.apk
+https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/download/v1.2.0/BT-AutoPlay-1.2.0.apk
 
 Репозиторий **private** — нужен вход в GitHub под аккаунтом с доступом.  
 APK подписан debug-keystore (для личного/community-теста).
 
-Также в репо: [`releases/BT-AutoPlay-1.1.1.apk`](releases/BT-AutoPlay-1.1.1.apk)
+Также в репо: [`releases/BT-AutoPlay-1.2.0.apk`](releases/BT-AutoPlay-1.2.0.apk)
 
 ## Сборка
 
@@ -64,10 +66,10 @@ APK: `app/build/outputs/apk/release/app-release-unsigned.apk`
 
 ## Ограничения
 
-- Не заменяет whitelist OriginOS (остров/шторка) — это решается модом package плеера (для Звука).
-- Не эмулирует полноценный media-bridge.
-- Vivo может убить службу при жёсткой очистке RAM — тогда снова нужны автозапуск/фон.
-- После force-stop плеера холодный старт может не сработать, пока плеер не откроют вручную.
+- Origin Player whitelist по package плеера не обходится — для Звука нужен мод с `com.spotify.music`.
+- Keeper поднимает/биндит MediaBrowserService; если у плеера его нет, делается throttled cold-wake Activity.
+- Vivo может убить службу при жёсткой очистке RAM — нужны автозапуск/фон.
+- Cross-app `startService` часто запрещён системой — основной путь именно MediaBrowser bind.
 
 ## Лицензия
 

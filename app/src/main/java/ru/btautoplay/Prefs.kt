@@ -6,11 +6,13 @@ import android.content.SharedPreferences
 object Prefs {
     const val DEFAULT_TARGET_PACKAGE = "com.spotify.music"
 
+    const val KEY_ENABLED = "enabled"
+    const val KEY_KEEP_PLAYER_SERVICE = "keep_player_service"
+    const val KEY_TARGET_PACKAGE = "target_package"
+
     private const val PREFS = "bt_autoplay"
-    private const val KEY_ENABLED = "enabled"
     private const val KEY_DELAY_MS = "delay_ms"
     private const val KEY_MACS = "selected_macs"
-    private const val KEY_TARGET_PACKAGE = "target_package"
 
     private lateinit var prefs: SharedPreferences
 
@@ -18,9 +20,17 @@ object Prefs {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     }
 
+    /** BT AutoPlay foreground service should run when either agent mode is on. */
+    fun shouldRunService(): Boolean = enabled || keepPlayerService
+
     var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_ENABLED, value).apply()
+
+    /** Keep selected player's MediaBrowserService alive for Origin Player / AVRCP. */
+    var keepPlayerService: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_PLAYER_SERVICE, false)
+        set(value) = prefs.edit().putBoolean(KEY_KEEP_PLAYER_SERVICE, value).apply()
 
     var delayMs: Long
         get() = prefs.getLong(KEY_DELAY_MS, 2500L).coerceIn(500L, 15000L)
@@ -41,4 +51,12 @@ object Prefs {
 
     fun isMacSelected(mac: String): Boolean =
         selectedMacs().contains(mac.uppercase())
+
+    fun registerListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
 }

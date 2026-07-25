@@ -39,6 +39,9 @@ class MainActivity : AppCompatActivity() {
     ) {
         refreshTargetLabel()
         updateStatus()
+        if (Prefs.shouldRunService()) {
+            BtMonitorService.refreshKeeper(this)
+        }
     }
 
     private val logListener: () -> Unit = {
@@ -64,11 +67,21 @@ class MainActivity : AppCompatActivity() {
         binding.devicesList.adapter = adapter
 
         binding.enabledSwitch.isChecked = Prefs.enabled
+        binding.keepPlayerServiceSwitch.isChecked = Prefs.keepPlayerService
         binding.delayInput.setText(Prefs.delayMs.toString())
 
         binding.enabledSwitch.setOnCheckedChangeListener { _, isChecked ->
             Prefs.enabled = isChecked
-            EventLog.add(if (isChecked) "Автозапуск включён" else "Автозапуск выключен")
+            EventLog.add(if (isChecked) "Автозапуск BT включён" else "Автозапуск BT выключен")
+            syncService()
+            updateStatus()
+        }
+
+        binding.keepPlayerServiceSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.keepPlayerService = isChecked
+            EventLog.add(
+                if (isChecked) "Keeper плеера включён" else "Keeper плеера выключен"
+            )
             syncService()
             updateStatus()
         }
@@ -128,8 +141,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncService() {
-        if (Prefs.enabled) {
+        if (Prefs.shouldRunService()) {
             BtMonitorService.start(this)
+            if (Prefs.keepPlayerService) {
+                BtMonitorService.refreshKeeper(this)
+            }
         } else {
             BtMonitorService.stop(this)
         }
@@ -137,7 +153,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateStatus() {
         val selected = Prefs.selectedMacs().size
-        val service = if (Prefs.enabled) "служба должна работать" else "служба остановлена"
+        val modes = buildList {
+            if (Prefs.enabled) add("BT")
+            if (Prefs.keepPlayerService) add("keeper")
+        }.joinToString("+").ifBlank { "idle" }
+        val service = if (Prefs.shouldRunService()) "служба работает ($modes)" else "служба остановлена"
         binding.statusText.text =
             "Target: ${Prefs.targetPackage}\nВыбрано устройств: $selected · $service"
     }

@@ -32,8 +32,24 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Автозапуск при подключении BT"
+            android:text="@string/switch_bt_autoplay"
             android:textColor="@color/text" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/keepPlayerServiceSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/switch_keep_player_service"
+            android:textColor="@color/text" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/keep_player_service_hint"
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
 
         <TextView
             android:layout_width="match_parent"
