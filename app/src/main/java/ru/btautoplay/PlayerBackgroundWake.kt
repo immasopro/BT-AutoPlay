@@ -4,20 +4,19 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioManager
-import android.os.SystemClock
 import android.service.media.MediaBrowserService
-import android.view.KeyEvent
 
 /**
  * Wake / start the target player without bringing its UI to the foreground.
- * Uses startService / media-button / MediaSession — Activity launch only if allowed.
+ *
+ * Does NOT send MEDIA_PLAY — that remains exclusive to BT-autoplay [MediaKick].
+ * Uses startService / MediaSession prepare / optional Activity.
  */
 object PlayerBackgroundWake {
 
     fun wake(context: Context, targetPackage: String, reason: String): Boolean {
         val app = context.applicationContext
-        EventLog.add("Wake ($reason) → $targetPackage [фон]")
+        EventLog.add("Wake ($reason) → $targetPackage [фон, без MEDIA_PLAY]")
 
         if (!isInstalled(app, targetPackage)) {
             EventLog.add("Wake: пакет не установлен")
@@ -26,7 +25,6 @@ object PlayerBackgroundWake {
 
         var any = false
         any = startMediaServices(app, targetPackage) || any
-        any = dispatchMediaPlay(app) || any
 
         val session = MediaNotificationListener.activeSessionsFor(app, targetPackage)
         if (session != null) {
@@ -40,7 +38,6 @@ object PlayerBackgroundWake {
         }
 
         if (Prefs.allowForegroundLaunch) {
-            // User allowed UI recovery — use it when there is still no live session.
             if (session == null) {
                 any = launchForeground(app, targetPackage) || any
             }
@@ -81,22 +78,6 @@ object PlayerBackgroundWake {
             }
         }
         return started
-    }
-
-    private fun dispatchMediaPlay(context: Context): Boolean {
-        return try {
-            val am = context.getSystemService(AudioManager::class.java) ?: return false
-            val now = SystemClock.uptimeMillis()
-            val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY, 0)
-            val up = KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY, 0)
-            am.dispatchMediaKeyEvent(down)
-            am.dispatchMediaKeyEvent(up)
-            EventLog.add("Wake: MEDIA_PLAY (фон)")
-            true
-        } catch (t: Throwable) {
-            EventLog.add("Wake: MEDIA_PLAY ошибка: ${t.message}")
-            false
-        }
     }
 
     private fun launchForeground(context: Context, targetPackage: String): Boolean {

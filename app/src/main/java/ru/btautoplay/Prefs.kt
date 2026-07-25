@@ -9,6 +9,7 @@ object Prefs {
     const val KEY_ENABLED = "enabled"
     const val KEY_KEEP_PLAYER_SERVICE = "keep_player_service"
     const val KEY_AUTO_RESTART_PLAYER = "auto_restart_player"
+    const val KEY_AUTO_RESTART_ONLY_WHEN_BT = "auto_restart_only_when_bt"
     const val KEY_ALLOW_FOREGROUND_LAUNCH = "allow_foreground_launch"
     const val KEY_TARGET_PACKAGE = "target_package"
 
@@ -30,7 +31,7 @@ object Prefs {
         get() = prefs.getBoolean(KEY_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_ENABLED, value).apply()
 
-    /** Keep selected player's MediaBrowserService alive for Origin Player / AVRCP. */
+    /** Keep selected player's service alive for Origin Player / AVRCP (no MEDIA_PLAY). */
     var keepPlayerService: Boolean
         get() = prefs.getBoolean(KEY_KEEP_PLAYER_SERVICE, false)
         set(value) = prefs.edit().putBoolean(KEY_KEEP_PLAYER_SERVICE, value).apply()
@@ -43,6 +44,13 @@ object Prefs {
         get() = prefs.getBoolean(KEY_AUTO_RESTART_PLAYER, false)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_RESTART_PLAYER, value).apply()
 
+    /**
+     * When true, auto-restart runs only while a selected BT trigger device is connected.
+     */
+    var autoRestartOnlyWhenBtConnected: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_RESTART_ONLY_WHEN_BT, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_RESTART_ONLY_WHEN_BT, value).apply()
+
     /** Delay before auto-restart after player death, in seconds. */
     var autoRestartDelaySec: Long
         get() = prefs.getLong(KEY_AUTO_RESTART_DELAY_SEC, 5L).coerceIn(1L, 120L)
@@ -52,7 +60,7 @@ object Prefs {
 
     /**
      * If false (default), never bring the player Activity to fullscreen —
-     * only startService / bind / media keys / MediaSession.
+     * only startService / bind / MediaSession prepare.
      */
     var allowForegroundLaunch: Boolean
         get() = prefs.getBoolean(KEY_ALLOW_FOREGROUND_LAUNCH, false)

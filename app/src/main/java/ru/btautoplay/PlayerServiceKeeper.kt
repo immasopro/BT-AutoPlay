@@ -51,7 +51,11 @@ class PlayerServiceKeeper(private val appContext: Context) {
     private val autoRestartRunnable = Runnable {
         restartScheduled = false
         if (stopped || !Prefs.keepPlayerService || !Prefs.autoRestartPlayer) return@Runnable
-        EventLog.add("Keeper: автоперезапуск плеера сейчас")
+        if (Prefs.autoRestartOnlyWhenBtConnected && !BtConnectionTracker.hasSelectedConnected()) {
+            EventLog.add("Keeper: автоперезапуск пропущен — нет выбранного BT")
+            return@Runnable
+        }
+        EventLog.add("Keeper: автоперезапуск плеера сейчас (без MEDIA_PLAY)")
         // Force-stop clears the process — need a fresh cold wake.
         lastColdWakeAt = 0L
         lastEnsureAt = 0L
@@ -428,6 +432,13 @@ class PlayerServiceKeeper(private val appContext: Context) {
             EventLog.add("Keeper: плеер потерян ($reason), автоперезапуск выключен")
             return
         }
+        if (Prefs.autoRestartOnlyWhenBtConnected && !BtConnectionTracker.hasSelectedConnected()) {
+            EventLog.add(
+                "Keeper: плеер потерян ($reason), автоперезапуск ждёт выбранный BT"
+            )
+            cancelAutoRestart("нет выбранного BT")
+            return
+        }
         scheduleAutoRestart(reason)
     }
 
@@ -443,6 +454,31 @@ class PlayerServiceKeeper(private val appContext: Context) {
             "Keeper: автоперезапуск через ${delaySec} с после: $reason"
         )
         mainHandler.postDelayed(autoRestartRunnable, delaySec * 1000L)
+    }
+
+    fun cancelAutoRestart(reason: String) {
+        if (!restartScheduled) return
+        restartScheduled = false
+        mainHandler.removeCallbacks(autoRestartRunnable)
+        EventLog.add("Keeper: автоперезапуск отменён ($reason)")
+    }
+
+    /** Re-evaluate BT gate / pending restart after connect/disconnect. */
+    fun onBtConnectionChanged() {
+        if (stopped || !Prefs.keepPlayerService || !Prefs.autoRestartPlayer) return
+        if (Prefs.autoRestartOnlyWhenBtConnected && !BtConnectionTracker.hasSelectedConnected()) {
+            cancelAutoRestart("BT disconnect / нет выбранных")
+            return
+        }
+        // If player is currently dead and restart is allowed, schedule it.
+        val dead = when (mode) {
+            Mode.ProcessBind -> !processBound && !processBindInFlight
+            Mode.MediaBrowser -> browser?.isConnected != true
+            Mode.Idle -> true
+        }
+        if (dead) {
+            scheduleAutoRestart("BT connected + плеер мёртв")
+        }
     }
 
     private fun tryStartPlayerService(component: ComponentName) {

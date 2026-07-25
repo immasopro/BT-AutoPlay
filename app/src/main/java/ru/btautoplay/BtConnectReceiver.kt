@@ -14,7 +14,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 
 /**
- * Triggers MediaKick when a selected BT device connects.
+ * Tracks BT connect/disconnect and triggers MediaKick only for BT-autoplay mode.
  *
  * Manifest receiver must be exported=true: ACL/A2DP/Headset broadcasts come from the
  * Bluetooth stack (not the system UID), so exported=false silently drops them.
@@ -27,23 +27,30 @@ class BtConnectReceiver : BroadcastReceiver() {
 
         when (action) {
             BluetoothDevice.ACTION_ACL_CONNECTED ->
-                handleDeviceEvent(context, intent, reasonPrefix = "ACL")
+                handleConnected(context, intent, reasonPrefix = "ACL")
+
+            BluetoothDevice.ACTION_ACL_DISCONNECTED ->
+                handleDisconnected(context, intent, reasonPrefix = "ACL")
 
             BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
             BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {
-                val state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_DISCONNECTED)
-                if (state != BluetoothProfile.STATE_CONNECTED) return
-                val profile = if (action == BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED) "A2DP" else "Headset"
-                handleDeviceEvent(context, intent, reasonPrefix = profile)
+                val state = intent.getIntExtra(
+                    BluetoothProfile.EXTRA_STATE,
+                    BluetoothProfile.STATE_DISCONNECTED
+                )
+                val profile =
+                    if (action == BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED) "A2DP" else "Headset"
+                when (state) {
+                    BluetoothProfile.STATE_CONNECTED ->
+                        handleConnected(context, intent, reasonPrefix = profile)
+                    BluetoothProfile.STATE_DISCONNECTED ->
+                        handleDisconnected(context, intent, reasonPrefix = profile)
+                }
             }
         }
     }
 
-    private fun handleDeviceEvent(context: Context, intent: Intent, reasonPrefix: String) {
-        if (!Prefs.enabled) {
-            EventLog.add("$reasonPrefix ignored: автозапуск выключен")
-            return
-        }
+    private fun handleConnected(context: Context, intent: Intent, reasonPrefix: String) {
         if (!hasConnectPermission(context)) {
             EventLog.add("$reasonPrefix ignored: нет BLUETOOTH_CONNECT")
             return
@@ -67,21 +74,51 @@ class BtConnectReceiver : BroadcastReceiver() {
             "без имени"
         }
 
+        BtConnectionTracker.onConnected(mac)
         EventLog.add("$reasonPrefix connect: $name ($mac)")
 
+        // BT-gated auto-restart may become eligible now.
+        if (Prefs.keepPlayerService && Prefs.autoRestartPlayer) {
+            BtMonitorService.notifyBtChanged(context)
+        }
+
+        if (!Prefs.enabled) {
+            EventLog.add("$reasonPrefix: BT-автозапуск выключен (MEDIA_PLAY не шлём)")
+            return
+        }
         if (!Prefs.isMacSelected(mac)) {
             EventLog.add("Устройство не в списке триггеров")
             return
         }
-
         if (!TriggerDebounce.allow(mac)) {
             EventLog.add("Debounce: повторный connect пропущен")
             return
         }
 
-        // Keep process / notification alive for OriginOS background kills.
         BtMonitorService.start(context)
         MediaKick.kick(context, "$reasonPrefix $name")
+    }
+
+    private fun handleDisconnected(context: Context, intent: Intent, reasonPrefix: String) {
+        if (!hasConnectPermission(context)) return
+        val device = deviceFrom(intent) ?: return
+        val mac = try {
+            device.address
+        } catch (_: SecurityException) {
+            return
+        }
+        val name = try {
+            device.name ?: "без имени"
+        } catch (_: SecurityException) {
+            "без имени"
+        }
+        BtConnectionTracker.onDisconnected(mac)
+        EventLog.add("$reasonPrefix disconnect: $name ($mac)")
+
+        // Cancel BT-gated pending restarts when no selected device remains.
+        if (Prefs.autoRestartOnlyWhenBtConnected) {
+            BtMonitorService.notifyBtChanged(context)
+        }
     }
 
     private fun deviceFrom(intent: Intent): BluetoothDevice? {
@@ -104,11 +141,11 @@ class BtConnectReceiver : BroadcastReceiver() {
     companion object {
         fun intentFilter(): IntentFilter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
             addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
         }
 
-        /** Dynamic registration from FGS — more reliable on aggressive OEMs. */
         fun register(context: Context, receiver: BtConnectReceiver) {
             ContextCompat.registerReceiver(
                 context,

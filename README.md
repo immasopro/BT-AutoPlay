@@ -6,18 +6,18 @@ Community-утилита для Vivo X200 Ultra (CN / OriginOS) и похожи�
 1. при подключении выбранного BT поднимает плеер и шлёт Play;
 2. (опционально) держит MediaBrowserService плеера живым, чтобы **Origin Player** и AVRCP могли слать команды без ручного открытия приложения.
 
-## Target в v1.2.5
+## Target в v1.2.6
 
 - Application ID: `ru.btautoplay`
-- Старт плеера **в фоне** (startService / media keys / MediaSession), без разворота UI
-- Опционально: «Открывать плеер на весь экран» (выкл. по умолчанию)
-- Keeper + автоперезапуск + Notification Listener
-- BT-триггер: ACL + A2DP/Headset
+- **MEDIA_PLAY только** у «Автозапуск при подключении BT»
+- Keeper / автоперезапуск — только подъём службы (без Play)
+- UI: материнский «Запускать службу…» → дети: автоперезапуск (+задержка) и «только при выбранном BT»
+- Фоновый старт без fullscreen (опционально разрешить UI)
 
-Скачать: https://github.com/immasopro/BT-AutoPlay/releases/tag/v1.2.5  
-APK: https://github.com/immasopro/BT-AutoPlay/releases/download/v1.2.5/BT-AutoPlay-1.2.5.apk
+Скачать: https://github.com/immasopro/BT-AutoPlay/releases/tag/v1.2.6  
+APK: https://github.com/immasopro/BT-AutoPlay/releases/download/v1.2.6/BT-AutoPlay-1.2.6.apk
 
-Также в репо: [`releases/BT-AutoPlay-1.2.5.apk`](releases/BT-AutoPlay-1.2.5.apk)
+Также в репо: [`releases/BT-AutoPlay-1.2.6.apk`](releases/BT-AutoPlay-1.2.6.apk)
 
 ## Сборка
 

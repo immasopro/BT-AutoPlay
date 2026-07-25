@@ -69,9 +69,11 @@ class MainActivity : AppCompatActivity() {
         binding.enabledSwitch.isChecked = Prefs.enabled
         binding.keepPlayerServiceSwitch.isChecked = Prefs.keepPlayerService
         binding.autoRestartPlayerSwitch.isChecked = Prefs.autoRestartPlayer
+        binding.autoRestartOnlyWhenBtSwitch.isChecked = Prefs.autoRestartOnlyWhenBtConnected
         binding.allowForegroundLaunchSwitch.isChecked = Prefs.allowForegroundLaunch
         binding.delayInput.setText(Prefs.delayMs.toString())
         binding.autoRestartDelayInput.setText(Prefs.autoRestartDelaySec.toString())
+        updateKeeperChildrenVisibility()
 
         binding.enabledSwitch.setOnCheckedChangeListener { _, isChecked ->
             Prefs.enabled = isChecked
@@ -85,6 +87,7 @@ class MainActivity : AppCompatActivity() {
             EventLog.add(
                 if (isChecked) "Keeper плеера включён" else "Keeper плеера выключен"
             )
+            updateKeeperChildrenVisibility()
             syncService()
             updateStatus()
         }
@@ -96,6 +99,19 @@ class MainActivity : AppCompatActivity() {
                     "Автоперезапуск плеера включён (${Prefs.autoRestartDelaySec} с)"
                 } else {
                     "Автоперезапуск плеера выключен"
+                }
+            )
+            updateKeeperChildrenVisibility()
+            updateStatus()
+        }
+
+        binding.autoRestartOnlyWhenBtSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.autoRestartOnlyWhenBtConnected = isChecked
+            EventLog.add(
+                if (isChecked) {
+                    "Автоперезапуск только при выбранном BT"
+                } else {
+                    "Автоперезапуск без привязки к BT"
                 }
             )
             updateStatus()
@@ -188,6 +204,18 @@ class MainActivity : AppCompatActivity() {
         binding.autoRestartDelayInput.setText(Prefs.autoRestartDelaySec.toString())
     }
 
+    private fun updateKeeperChildrenVisibility() {
+        val keeperOn = Prefs.keepPlayerService
+        binding.keeperChildrenGroup.visibility =
+            if (keeperOn) android.view.View.VISIBLE else android.view.View.GONE
+        binding.autoRestartDelayGroup.visibility =
+            if (keeperOn && Prefs.autoRestartPlayer) {
+                android.view.View.VISIBLE
+            } else {
+                android.view.View.GONE
+            }
+    }
+
     private fun syncService() {
         if (Prefs.shouldRunService()) {
             BtMonitorService.start(this)
@@ -199,9 +227,12 @@ class MainActivity : AppCompatActivity() {
     private fun updateStatus() {
         val selected = Prefs.selectedMacs().size
         val modes = buildList {
-            if (Prefs.enabled) add("BT")
+            if (Prefs.enabled) add("BT-play")
             if (Prefs.keepPlayerService) add("keeper")
-            if (Prefs.autoRestartPlayer) add("restart ${Prefs.autoRestartDelaySec}s")
+            if (Prefs.autoRestartPlayer) {
+                val gate = if (Prefs.autoRestartOnlyWhenBtConnected) "@BT" else ""
+                add("restart ${Prefs.autoRestartDelaySec}s$gate")
+            }
         }.joinToString("+").ifBlank { "idle" }
         val service = if (Prefs.shouldRunService()) "служба работает ($modes)" else "служба остановлена"
         val notif = if (MediaNotificationListener.isEnabled(this)) {

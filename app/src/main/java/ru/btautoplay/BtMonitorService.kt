@@ -23,9 +23,15 @@ class BtMonitorService : Service() {
             when (key) {
                 Prefs.KEY_KEEP_PLAYER_SERVICE,
                 Prefs.KEY_AUTO_RESTART_PLAYER,
+                Prefs.KEY_AUTO_RESTART_ONLY_WHEN_BT,
                 Prefs.KEY_TARGET_PACKAGE,
                 Prefs.KEY_ENABLED -> {
                     syncPlayerKeeper(force = key == Prefs.KEY_TARGET_PACKAGE)
+                    if (key == Prefs.KEY_AUTO_RESTART_PLAYER ||
+                        key == Prefs.KEY_AUTO_RESTART_ONLY_WHEN_BT
+                    ) {
+                        playerKeeper?.onBtConnectionChanged()
+                    }
                     updateNotification()
                     if (!Prefs.shouldRunService()) {
                         stopSelf()
@@ -54,8 +60,13 @@ class BtMonitorService : Service() {
         }
         when (intent?.action) {
             ACTION_REFRESH_KEEPER -> syncPlayerKeeper(force = true)
+            ACTION_BT_CHANGED -> {
+                if (Prefs.keepPlayerService && playerKeeper == null) {
+                    syncPlayerKeeper(force = false)
+                }
+                playerKeeper?.onBtConnectionChanged()
+            }
             else -> {
-                // Avoid start+refresh storms: only bootstrap keeper if missing.
                 if (Prefs.keepPlayerService && playerKeeper == null) {
                     syncPlayerKeeper(force = false)
                 }
@@ -180,6 +191,7 @@ class BtMonitorService : Service() {
         private const val CHANNEL_ID = "bt_monitor"
         private const val NOTIFICATION_ID = 1001
         const val ACTION_REFRESH_KEEPER = "ru.btautoplay.action.REFRESH_KEEPER"
+        const val ACTION_BT_CHANGED = "ru.btautoplay.action.BT_CHANGED"
 
         fun start(context: Context) {
             val intent = Intent(context, BtMonitorService::class.java)
@@ -189,6 +201,14 @@ class BtMonitorService : Service() {
         fun refreshKeeper(context: Context) {
             val intent = Intent(context, BtMonitorService::class.java).apply {
                 action = ACTION_REFRESH_KEEPER
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun notifyBtChanged(context: Context) {
+            if (!Prefs.keepPlayerService) return
+            val intent = Intent(context, BtMonitorService::class.java).apply {
+                action = ACTION_BT_CHANGED
             }
             ContextCompat.startForegroundService(context, intent)
         }
