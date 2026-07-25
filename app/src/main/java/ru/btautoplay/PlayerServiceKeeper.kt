@@ -460,20 +460,12 @@ class PlayerServiceKeeper(private val appContext: Context) {
             return
         }
         lastColdWakeAt = now
-        val launch = appContext.packageManager.getLaunchIntentForPackage(targetPackage) ?: run {
-            EventLog.add("Keeper: нет launch Intent для $targetPackage")
-            return
-        }
-        launch.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-        )
-        try {
-            appContext.startActivity(launch)
-            EventLog.add("Keeper: cold wake Activity $targetPackage")
-        } catch (t: Throwable) {
-            EventLog.add("Keeper: cold wake ошибка: ${t.message}")
-        }
+        // Always try background first (no fullscreen UI).
+        PlayerBackgroundWake.wake(appContext, targetPackage, "keeper")
+        // Optional explicit fullscreen — wake() only opens UI if background failed AND allowed.
+        // For keeper we additionally force foreground only when allowed, even if startService "succeeded"
+        // but process still needs a UI kick (rare). Keep that behind the same flag via dedicated call
+        // only when background wake reported weak result — wake() already handles fallback.
     }
 
     private fun releaseProcessBind(reason: String) {

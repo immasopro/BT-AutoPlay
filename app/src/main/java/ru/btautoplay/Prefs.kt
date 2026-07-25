@@ -9,6 +9,7 @@ object Prefs {
     const val KEY_ENABLED = "enabled"
     const val KEY_KEEP_PLAYER_SERVICE = "keep_player_service"
     const val KEY_AUTO_RESTART_PLAYER = "auto_restart_player"
+    const val KEY_ALLOW_FOREGROUND_LAUNCH = "allow_foreground_launch"
     const val KEY_TARGET_PACKAGE = "target_package"
 
     private const val PREFS = "bt_autoplay"
@@ -48,6 +49,14 @@ object Prefs {
         set(value) = prefs.edit()
             .putLong(KEY_AUTO_RESTART_DELAY_SEC, value.coerceIn(1L, 120L))
             .apply()
+
+    /**
+     * If false (default), never bring the player Activity to fullscreen —
+     * only startService / bind / media keys / MediaSession.
+     */
+    var allowForegroundLaunch: Boolean
+        get() = prefs.getBoolean(KEY_ALLOW_FOREGROUND_LAUNCH, false)
+        set(value) = prefs.edit().putBoolean(KEY_ALLOW_FOREGROUND_LAUNCH, value).apply()
 
     var delayMs: Long
         get() = prefs.getLong(KEY_DELAY_MS, 2500L).coerceIn(500L, 15000L)

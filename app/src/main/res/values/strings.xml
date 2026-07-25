@@ -15,6 +15,8 @@
     <string name="switch_auto_restart_player">Автоперезапуск службы плеера</string>
     <string name="auto_restart_player_hint">Если плеер убили (force-stop / process bind died) — поднять снова через заданную задержку. Работает только вместе с «Запускать службу…».</string>
     <string name="auto_restart_delay_label">Задержка автоперезапуска (сек)</string>
+    <string name="switch_allow_foreground_launch">Открывать плеер на весь экран</string>
+    <string name="allow_foreground_launch_hint">Выключено по умолчанию: старт только через службу / media-команды в фоне. Включите, если фонового старта недостаточно после force-stop.</string>
     <string name="target_package_note">Плеер для BT AutoPlay и для keeper-режима. По умолчанию: com.spotify.music (мод Звука).</string>
     <string name="pick_target_button">Выбрать приложение</string>
     <string name="pick_target_title">Целевое приложение</string>

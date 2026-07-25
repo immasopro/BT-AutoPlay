@@ -22,7 +22,9 @@ object MediaKick {
             return
         }
 
-        launchTarget(app, targetPackage)
+        // Background wake by default; fullscreen Activity only if user allowed it.
+        PlayerBackgroundWake.wake(app, targetPackage, reason)
+
         val delay = Prefs.delayMs
         EventLog.add("Жду ${delay} мс перед Play")
         mainHandler.postDelayed({
@@ -39,25 +41,7 @@ object MediaKick {
         }
     }
 
-    private fun launchTarget(context: Context, targetPackage: String) {
-        val launch = context.packageManager.getLaunchIntentForPackage(targetPackage)
-        if (launch == null) {
-            EventLog.add("Нет launch Intent для $targetPackage")
-            return
-        }
-        launch.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-        )
-        try {
-            context.startActivity(launch)
-            EventLog.add("Запустил приложение")
-        } catch (t: Throwable) {
-            EventLog.add("Не удалось открыть Activity: ${t.message}")
-        }
-    }
-
-        private fun sendPlay(context: Context, targetPackage: String) {
+    private fun sendPlay(context: Context, targetPackage: String) {
         var playedViaSession = false
         try {
             val session = MediaNotificationListener.activeSessionsFor(context, targetPackage)
@@ -74,7 +58,6 @@ object MediaKick {
             EventLog.add("MediaSession недоступен: ${t.message}")
         }
 
-        // Always also dispatch media key as fallback / kick for apps without session yet.
         try {
             val am = context.getSystemService(AudioManager::class.java)
             val now = SystemClock.uptimeMillis()

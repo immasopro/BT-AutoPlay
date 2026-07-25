@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity() {
         binding.enabledSwitch.isChecked = Prefs.enabled
         binding.keepPlayerServiceSwitch.isChecked = Prefs.keepPlayerService
         binding.autoRestartPlayerSwitch.isChecked = Prefs.autoRestartPlayer
+        binding.allowForegroundLaunchSwitch.isChecked = Prefs.allowForegroundLaunch
         binding.delayInput.setText(Prefs.delayMs.toString())
         binding.autoRestartDelayInput.setText(Prefs.autoRestartDelaySec.toString())
 
@@ -95,6 +96,18 @@ class MainActivity : AppCompatActivity() {
                     "Автоперезапуск плеера включён (${Prefs.autoRestartDelaySec} с)"
                 } else {
                     "Автоперезапуск плеера выключен"
+                }
+            )
+            updateStatus()
+        }
+
+        binding.allowForegroundLaunchSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.allowForegroundLaunch = isChecked
+            EventLog.add(
+                if (isChecked) {
+                    "Разрешён вывод плеера на весь экран"
+                } else {
+                    "Только фоновый старт плеера (без UI)"
                 }
             )
             updateStatus()
