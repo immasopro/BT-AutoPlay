@@ -11,3 +11,4 @@ captures/
 *.apk.idsig
 *.ap_
 *.dex
+.kotlin/
