@@ -1,9 +1,9 @@
-package ru.zvuk.btautoplay
+package ru.btautoplay
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
-import ru.zvuk.btautoplay.databinding.ItemBtDeviceBinding
+import ru.btautoplay.databinding.ItemBtDeviceBinding
 
 class DevicesAdapter(
     private val onToggle: (mac: String, selected: Boolean) -> Unit
