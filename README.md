@@ -4,12 +4,13 @@ Community-утилита для Vivo X200 Ultra (CN / OriginOS) и похожи�
 
 **Идея:** при подключении выбранного Bluetooth-устройства (магнитола, гарнитура) приложение поднимает выбранный плеер и отправляет Play — чтобы сессия ожила и дальше работали кнопки AVRCP.
 
-## Target в v1.1.0
+## Target в v1.1.1
 
 - Application ID: `ru.btautoplay`
 - Имя: **BT AutoPlay**
 - Целевой плеер: выбирается в UI (по умолчанию `com.spotify.music` — мод Звука с подменой package)
 - BT-триггер: ACL + A2DP/Headset `CONNECTION_STATE_CHANGED`
+- UI: edge-to-edge insets — контент не заходит под status/navigation bar
 
 Мод Звука (package как у Spotify):  
 https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
@@ -40,15 +41,15 @@ https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
 ## Готовый APK
 
 Скачать с Releases (кнопка Assets):  
-https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/tag/v1.1.0
+https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/tag/v1.1.1
 
 Прямая ссылка:  
-https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/download/v1.1.0/BT-AutoPlay-1.1.0.apk
+https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/download/v1.1.1/BT-AutoPlay-1.1.1.apk
 
 Репозиторий **private** — нужен вход в GitHub под аккаунтом с доступом.  
 APK подписан debug-keystore (для личного/community-теста).
 
-Также в репо: [`releases/BT-AutoPlay-1.1.0.apk`](releases/BT-AutoPlay-1.1.0.apk)
+Также в репо: [`releases/BT-AutoPlay-1.1.1.apk`](releases/BT-AutoPlay-1.1.1.apk)
 
 ## Сборка
 

@@ -20,6 +20,7 @@ class TargetAppPickerActivity : AppCompatActivity() {
         EventLog.init(this)
         binding = ActivityTargetAppPickerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyEdgeToEdgeInsets(binding.root)
 
         adapter = TargetAppsAdapter { item ->
             Prefs.targetPackage = item.packageName

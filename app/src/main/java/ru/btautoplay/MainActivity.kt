@@ -51,6 +51,7 @@ class MainActivity : AppCompatActivity() {
         EventLog.init(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyEdgeToEdgeInsets(binding.root)
 
         adapter = DevicesAdapter { mac, selected ->
             val set = Prefs.selectedMacs().toMutableSet()
