@@ -1,4 +1,4 @@
-package ru.zvuk.btautoplay
+package ru.btautoplay
 
 import android.Manifest
 import android.bluetooth.BluetoothManager
@@ -13,7 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
-import ru.zvuk.btautoplay.databinding.ActivityMainBinding
+import ru.btautoplay.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
@@ -34,6 +34,16 @@ class MainActivity : AppCompatActivity() {
         updateStatus()
     }
 
+    private val pickTargetLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        refreshTargetLabel()
+        updateStatus()
+        if (Prefs.shouldRunService()) {
+            BtMonitorService.refreshKeeper(this)
+        }
+    }
+
     private val logListener: () -> Unit = {
         runOnUiThread { binding.logText.text = EventLog.text() }
     }
@@ -44,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         EventLog.init(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyEdgeToEdgeInsets(binding.root)
 
         adapter = DevicesAdapter { mac, selected ->
             val set = Prefs.selectedMacs().toMutableSet()
@@ -56,13 +67,27 @@ class MainActivity : AppCompatActivity() {
         binding.devicesList.adapter = adapter
 
         binding.enabledSwitch.isChecked = Prefs.enabled
+        binding.keepPlayerServiceSwitch.isChecked = Prefs.keepPlayerService
         binding.delayInput.setText(Prefs.delayMs.toString())
 
         binding.enabledSwitch.setOnCheckedChangeListener { _, isChecked ->
             Prefs.enabled = isChecked
-            EventLog.add(if (isChecked) "Автозапуск включён" else "Автозапуск выключен")
+            EventLog.add(if (isChecked) "Автозапуск BT включён" else "Автозапуск BT выключен")
             syncService()
             updateStatus()
+        }
+
+        binding.keepPlayerServiceSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.keepPlayerService = isChecked
+            EventLog.add(
+                if (isChecked) "Keeper плеера включён" else "Keeper плеера выключен"
+            )
+            syncService()
+            updateStatus()
+        }
+
+        binding.pickTargetButton.setOnClickListener {
+            pickTargetLauncher.launch(Intent(this, TargetAppPickerActivity::class.java))
         }
 
         binding.refreshDevicesButton.setOnClickListener {
@@ -90,6 +115,7 @@ class MainActivity : AppCompatActivity() {
 
         ensureRuntimePermissions()
         refreshDevices()
+        refreshTargetLabel()
         syncService()
         updateStatus()
         binding.logText.text = EventLog.text()
@@ -99,6 +125,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         EventLog.addListener(logListener)
         binding.logText.text = EventLog.text()
+        refreshTargetLabel()
     }
 
     override fun onStop() {
@@ -114,19 +141,37 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncService() {
-        if (Prefs.enabled) {
+        if (Prefs.shouldRunService()) {
             BtMonitorService.start(this)
+            if (Prefs.keepPlayerService) {
+                BtMonitorService.refreshKeeper(this)
+            }
         } else {
-            // Keep service optional when disabled — stop to reduce battery noise.
             BtMonitorService.stop(this)
         }
     }
 
     private fun updateStatus() {
         val selected = Prefs.selectedMacs().size
-        val service = if (Prefs.enabled) "служба должна работать" else "служба остановлена"
+        val modes = buildList {
+            if (Prefs.enabled) add("BT")
+            if (Prefs.keepPlayerService) add("keeper")
+        }.joinToString("+").ifBlank { "idle" }
+        val service = if (Prefs.shouldRunService()) "служба работает ($modes)" else "служба остановлена"
         binding.statusText.text =
-            "Target: ${Prefs.TARGET_PACKAGE}\nВыбрано устройств: $selected · $service"
+            "Target: ${Prefs.targetPackage}\nВыбрано устройств: $selected · $service"
+    }
+
+    private fun refreshTargetLabel() {
+        val pkg = Prefs.targetPackage
+        val label = try {
+            val info = packageManager.getApplicationInfo(pkg, 0)
+            packageManager.getApplicationLabel(info)?.toString() ?: pkg
+        } catch (_: PackageManager.NameNotFoundException) {
+            "$pkg (не установлено)"
+        }
+        binding.targetAppLabel.text = label
+        binding.targetAppPackage.text = pkg
     }
 
     private fun refreshDevices() {

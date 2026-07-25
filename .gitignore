@@ -7,5 +7,8 @@
 .DS_Store
 captures/
 *.apk
+!releases/*.apk
+*.apk.idsig
 *.ap_
 *.dex
+.kotlin/

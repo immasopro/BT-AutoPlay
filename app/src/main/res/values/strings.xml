@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Zvuk BT AutoPlay</string>
+    <string name="app_name">BT AutoPlay</string>
     <string name="service_channel_name">Мониторинг Bluetooth</string>
-    <string name="service_notification_title">Zvuk BT AutoPlay</string>
+    <string name="service_notification_title">BT AutoPlay</string>
     <string name="service_notification_text">Слушаю подключение выбранных BT-устройств</string>
-    <string name="service_notification_disabled">Автозапуск выключен</string>
-    <string name="target_package_note">Плеер: com.spotify.music\nЕсли установлен оригинальный Spotify, AutoPlay может запустить его вместо мода Звука (не проверялось).</string>
+    <string name="service_notification_keeper">Держу службу выбранного плеера для Origin Player</string>
+    <string name="service_notification_bt_and_keeper">BT-триггер + служба плеера</string>
+    <string name="service_notification_disabled">Агент выключен</string>
+    <string name="switch_bt_autoplay">Автозапуск при подключении BT</string>
+    <string name="switch_keep_player_service">Запускать службу выбранного плеера</string>
+    <string name="keep_player_service_hint">Пока служба BT AutoPlay работает, поднимает MediaBrowserService целевого плеера и держит его готовым к командам Origin Player / AVRCP.</string>
+    <string name="target_package_note">Плеер для BT AutoPlay и для keeper-режима. По умолчанию: com.spotify.music (мод Звука).</string>
+    <string name="pick_target_button">Выбрать приложение</string>
+    <string name="pick_target_title">Целевое приложение</string>
+    <string name="pick_target_hint">Выберите плеер, который нужно поднимать и держать для Origin Player.</string>
+    <string name="pick_target_search">Поиск по имени или package</string>
     <string name="permission_hint">Как у MiCTS: выдайте уведомления, автозапуск и работу в фоне без ограничений — иначе на OriginOS служба будет убита.</string>
 </resources>
