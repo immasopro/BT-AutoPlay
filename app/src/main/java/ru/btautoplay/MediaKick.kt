@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -59,24 +57,21 @@ object MediaKick {
         }
     }
 
-    private fun sendPlay(context: Context, targetPackage: String) {
+        private fun sendPlay(context: Context, targetPackage: String) {
         var playedViaSession = false
         try {
-            val msm = context.getSystemService(MediaSessionManager::class.java)
-            val controllers: List<MediaController> =
-                msm?.getActiveSessions(null).orEmpty()
-            val target = controllers.firstOrNull {
-                it.packageName == targetPackage
-            }
-            if (target != null) {
-                target.transportControls.play()
+            val session = MediaNotificationListener.activeSessionsFor(context, targetPackage)
+            if (session != null) {
+                session.transportControls.play()
                 playedViaSession = true
-                EventLog.add("Play через MediaController (${target.packageName})")
+                EventLog.add("Play через MediaSession (${session.packageName})")
+            } else if (!MediaNotificationListener.isEnabled(context)) {
+                EventLog.add("MediaSession: нужен Notification Listener")
             } else {
                 EventLog.add("Активная MediaSession плеера пока не найдена")
             }
         } catch (t: Throwable) {
-            EventLog.add("MediaController недоступен: ${t.message}")
+            EventLog.add("MediaSession недоступен: ${t.message}")
         }
 
         // Always also dispatch media key as fallback / kick for apps without session yet.

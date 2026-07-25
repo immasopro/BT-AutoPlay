@@ -5,11 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.service.media.MediaBrowserService
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.session.MediaControllerCompat
@@ -18,11 +17,9 @@ import android.support.v4.media.session.PlaybackStateCompat
 /**
  * Keeps the selected player warm for Origin Player / AVRCP.
  *
- * Strategy:
- * 1) Prefer a real MediaBrowserService (non-Android-Auto).
- * 2) If the only browser is Android Auto (Zvuk case) — MediaBrowser will reject us.
- *    Fall back to a long-lived [bindService] keep-alive + one cold wake so the
- *    player process stays up and can accept Origin Player commands.
+ * 1) Prefer a real (non-Android-Auto) MediaBrowserService.
+ * 2) If only AA browser exists (Zvuk): process bind keep-alive + cold wake.
+ * 3) MediaSession probes require Notification Listener access.
  */
 class PlayerServiceKeeper(private val appContext: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -31,15 +28,18 @@ class PlayerServiceKeeper(private val appContext: Context) {
     private var processBind: ServiceConnection? = null
     private var processBindComponent: ComponentName? = null
     private var processBound = false
+    private var processBindInFlight = false
 
     private var connectedPackage: String? = null
     private var mode: Mode = Mode.Idle
     private var connecting = false
     private var stopped = true
     private var lastColdWakeAt = 0L
+    private var lastEnsureAt = 0L
     private var candidateIndex = 0
     private var candidates: List<ComponentName> = emptyList()
     private var lastBrowserProbeAt = 0L
+    private var loggedMissingNotifListener = false
 
     private enum class Mode {
         Idle,
@@ -52,17 +52,15 @@ class PlayerServiceKeeper(private val appContext: Context) {
             if (stopped || !Prefs.keepPlayerService) return
             when (mode) {
                 Mode.MediaBrowser -> {
-                    val mb = browser
-                    if (mb == null || !mb.isConnected) {
+                    if (browser?.isConnected != true) {
                         ensureConnected(reason = "watchdog", allowColdWake = false)
                     }
                 }
                 Mode.ProcessBind -> {
-                    if (!processBound) {
+                    if (!processBound && !processBindInFlight) {
                         EventLog.add("Keeper: process bind потерян — восстанавливаю")
                         enterProcessBind(Prefs.targetPackage, allowColdWake = false)
                     } else {
-                        // Rare re-probe in case a real MediaBrowser appears later.
                         val now = System.currentTimeMillis()
                         if (now - lastBrowserProbeAt >= BROWSER_REPROBE_MS) {
                             lastBrowserProbeAt = now
@@ -82,6 +80,7 @@ class PlayerServiceKeeper(private val appContext: Context) {
         stopped = false
         candidateIndex = 0
         mode = Mode.Idle
+        loggedMissingNotifListener = false
         mainHandler.removeCallbacks(watchdogRunnable)
         ensureConnected(reason = "start", allowColdWake = true)
         mainHandler.postDelayed(watchdogRunnable, WATCHDOG_MS)
@@ -122,43 +121,48 @@ class PlayerServiceKeeper(private val appContext: Context) {
             return
         }
 
-        // Already healthy.
+        // Debounce bursty start+refresh from UI/service.
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (reason != "start" && reason != "watchdog" && nowElapsed - lastEnsureAt < ENSURE_DEBOUNCE_MS) {
+            return
+        }
+        lastEnsureAt = nowElapsed
+
         if (mode == Mode.MediaBrowser && browser?.isConnected == true && connectedPackage == target) {
             return
         }
-        if (mode == Mode.ProcessBind && processBound && connectedPackage == target) {
+        if (mode == Mode.ProcessBind &&
+            connectedPackage == target &&
+            (processBound || processBindInFlight)
+        ) {
             return
         }
         if (connecting && connectedPackage == target) return
 
         connectedPackage = target
         candidates = findMediaBrowserServices(target)
-        EventLog.add(
-            "Keeper: кандидаты ($reason): " +
-                (candidates.joinToString { shortName(it) }.ifBlank { "нет" })
-        )
+        if (reason == "start" || reason == "refresh") {
+            EventLog.add(
+                "Keeper: кандидаты ($reason): " +
+                    (candidates.joinToString { shortName(it) }.ifBlank { "нет" })
+            )
+        }
 
         val preferred = candidates.filterNot { isAndroidAutoLike(it.className) }
         val aaOnly = candidates.isNotEmpty() && preferred.isEmpty()
 
-        if (aaOnly) {
-            EventLog.add(
-                "Keeper: только Android Auto MediaBrowser — bind/протокол нам закрыт, " +
-                    "перехожу на process keep-alive"
-            )
+        if (aaOnly || (preferred.isEmpty() && candidates.isEmpty())) {
+            if (reason == "start" || reason == "refresh") {
+                EventLog.add(
+                    "Keeper: MediaBrowser нам недоступен — process keep-alive"
+                )
+            }
             enterProcessBind(target, allowColdWake)
             return
         }
 
-        if (preferred.isEmpty() && candidates.isEmpty()) {
-            EventLog.add("Keeper: MediaBrowserService не найден — process keep-alive")
-            enterProcessBind(target, allowColdWake)
-            return
-        }
-
-        // Try non-AA MediaBrowser candidates first.
         candidateIndex = 0
-        candidates = preferred.ifEmpty { candidates }
+        candidates = preferred
         tryConnectCandidate(target, allowColdWake)
     }
 
@@ -166,8 +170,7 @@ class PlayerServiceKeeper(private val appContext: Context) {
         val preferred = findMediaBrowserServices(target)
             .filterNot { isAndroidAutoLike(it.className) }
         if (preferred.isEmpty()) return
-        EventLog.add("Keeper: re-probe обычного MediaBrowser (${preferred.size})")
-        // Don't drop process bind until browser succeeds.
+        EventLog.add("Keeper: re-probe обычного MediaBrowser")
         candidates = preferred
         candidateIndex = 0
         connecting = true
@@ -183,7 +186,6 @@ class PlayerServiceKeeper(private val appContext: Context) {
 
             override fun onConnectionFailed() {
                 connecting = false
-                EventLog.add("Keeper: re-probe failed, остаюсь на process bind")
             }
 
             override fun onConnectionSuspended() {
@@ -198,15 +200,14 @@ class PlayerServiceKeeper(private val appContext: Context) {
             val mb = MediaBrowserCompat(appContext, component, callback, null)
             browser = mb
             mb.connect()
-        } catch (t: Throwable) {
+        } catch (_: Throwable) {
             connecting = false
-            EventLog.add("Keeper: re-probe exception: ${t.message}")
         }
     }
 
     private fun tryConnectCandidate(target: String, allowColdWake: Boolean) {
         if (candidateIndex >= candidates.size) {
-            EventLog.add("Keeper: обычный MediaBrowser не принял — process keep-alive")
+            EventLog.add("Keeper: MediaBrowser не принял — process keep-alive")
             enterProcessBind(target, allowColdWake)
             return
         }
@@ -272,7 +273,6 @@ class PlayerServiceKeeper(private val appContext: Context) {
         mode = Mode.ProcessBind
         connectedPackage = target
 
-        // Drop failed MediaBrowser client; keep process via raw bind.
         try {
             browser?.disconnect()
         } catch (_: Throwable) {
@@ -289,14 +289,20 @@ class PlayerServiceKeeper(private val appContext: Context) {
         }
 
         if (processBound && processBindComponent == bindTarget) {
-            EventLog.add("Keeper: process bind уже активен → ${shortName(bindTarget)}")
             tryPrepareViaSessionManager(target)
+            return
+        }
+        if (processBindInFlight && processBindComponent == bindTarget) {
             return
         }
 
         releaseProcessBind("rebind")
+        processBindInFlight = true
+        processBindComponent = bindTarget
+
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                processBindInFlight = false
                 processBound = true
                 EventLog.add("Keeper: process bind OK → ${shortName(name ?: bindTarget)}")
                 mainHandler.postDelayed({ tryPrepareViaSessionManager(target) }, 1500L)
@@ -304,26 +310,28 @@ class PlayerServiceKeeper(private val appContext: Context) {
 
             override fun onServiceDisconnected(name: ComponentName?) {
                 processBound = false
+                processBindInFlight = false
                 EventLog.add("Keeper: process bind disconnected")
             }
 
             override fun onBindingDied(name: ComponentName?) {
                 processBound = false
+                processBindInFlight = false
                 EventLog.add("Keeper: process bind died")
             }
 
             override fun onNullBinding(name: ComponentName?) {
-                // Service doesn't support bind — still may have been started briefly.
+                // Service created but returns null binder — still useful as process keep-alive.
+                processBindInFlight = false
                 processBound = true
                 EventLog.add(
-                    "Keeper: null binding (${shortName(name ?: bindTarget)}) — процесс всё же подняли"
+                    "Keeper: null binding (${shortName(name ?: bindTarget)}) — процесс поднят"
                 )
                 mainHandler.postDelayed({ tryPrepareViaSessionManager(target) }, 1500L)
             }
         }
 
         processBind = conn
-        processBindComponent = bindTarget
         val intent = Intent().setComponent(bindTarget)
         val flags = Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT
         val ok = try {
@@ -336,6 +344,7 @@ class PlayerServiceKeeper(private val appContext: Context) {
             processBind = null
             processBindComponent = null
             processBound = false
+            processBindInFlight = false
             EventLog.add("Keeper: bindService вернул false → ${shortName(bindTarget)}")
         } else {
             EventLog.add("Keeper: bindService… → ${shortName(bindTarget)}")
@@ -344,7 +353,6 @@ class PlayerServiceKeeper(private val appContext: Context) {
 
     private fun pickBindComponent(packageName: String): ComponentName? {
         val browsers = findMediaBrowserServices(packageName)
-        // Prefer non-AA, else AA (still useful as process keep-alive target).
         return browsers.firstOrNull { !isAndroidAutoLike(it.className) }
             ?: browsers.firstOrNull()
             ?: scanPackageServices(packageName).firstOrNull()
@@ -372,22 +380,26 @@ class PlayerServiceKeeper(private val appContext: Context) {
     }
 
     private fun tryPrepareViaSessionManager(targetPackage: String) {
+        if (!MediaNotificationListener.isEnabled(appContext)) {
+            if (!loggedMissingNotifListener) {
+                loggedMissingNotifListener = true
+                EventLog.add(
+                    "Keeper: нет доступа Notification Listener — " +
+                        "без него MediaSession не видно (кнопка в настройках приложения)"
+                )
+            }
+            return
+        }
+        val target = MediaNotificationListener.activeSessionsFor(appContext, targetPackage)
+        if (target == null) {
+            EventLog.add("Keeper: активной MediaSession $targetPackage пока нет")
+            return
+        }
+        EventLog.add("Keeper: нашёл MediaSession, шлю prepare()")
         try {
-            val msm = appContext.getSystemService(MediaSessionManager::class.java) ?: return
-            val controllers: List<MediaController> = msm.getActiveSessions(null).orEmpty()
-            val target = controllers.firstOrNull { it.packageName == targetPackage }
-            if (target == null) {
-                EventLog.add("Keeper: активной MediaSession $targetPackage пока нет")
-                return
-            }
-            EventLog.add("Keeper: нашёл MediaSession, шлю prepare/play-ready")
-            try {
-                target.transportControls.prepare()
-            } catch (_: Throwable) {
-                // prepare may be unsupported; session presence alone helps Origin Player.
-            }
+            target.transportControls.prepare()
         } catch (t: Throwable) {
-            EventLog.add("Keeper: MediaSessionManager: ${t.message}")
+            EventLog.add("Keeper: prepare() через session: ${t.message}")
         }
     }
 
@@ -403,7 +415,6 @@ class PlayerServiceKeeper(private val appContext: Context) {
     private fun coldWakePlayer(targetPackage: String) {
         val now = System.currentTimeMillis()
         if (now - lastColdWakeAt < COLD_WAKE_COOLDOWN_MS) {
-            EventLog.add("Keeper: cold wake пропущен (cooldown)")
             return
         }
         lastColdWakeAt = now
@@ -429,6 +440,7 @@ class PlayerServiceKeeper(private val appContext: Context) {
         processBindComponent = null
         val wasBound = processBound
         processBound = false
+        processBindInFlight = false
         if (conn != null) {
             try {
                 appContext.unbindService(conn)
@@ -532,5 +544,6 @@ class PlayerServiceKeeper(private val appContext: Context) {
         private const val WATCHDOG_MS = 60_000L
         private const val BROWSER_REPROBE_MS = 10 * 60_000L
         private const val COLD_WAKE_COOLDOWN_MS = 5 * 60_000L
+        private const val ENSURE_DEBOUNCE_MS = 2_000L
     }
 }

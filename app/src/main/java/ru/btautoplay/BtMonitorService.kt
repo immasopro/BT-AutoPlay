@@ -24,7 +24,7 @@ class BtMonitorService : Service() {
                 Prefs.KEY_KEEP_PLAYER_SERVICE,
                 Prefs.KEY_TARGET_PACKAGE,
                 Prefs.KEY_ENABLED -> {
-                    syncPlayerKeeper()
+                    syncPlayerKeeper(force = key == Prefs.KEY_TARGET_PACKAGE)
                     updateNotification()
                     if (!Prefs.shouldRunService()) {
                         stopSelf()
@@ -42,7 +42,7 @@ class BtMonitorService : Service() {
         startAsForeground()
         Prefs.registerListener(prefsListener)
         registerBtReceiver()
-        syncPlayerKeeper()
+        syncPlayerKeeper(force = false)
         EventLog.add("Служба запущена (BT + keeper)")
     }
 
@@ -52,9 +52,14 @@ class BtMonitorService : Service() {
             registerBtReceiver()
         }
         when (intent?.action) {
-            ACTION_REFRESH_KEEPER -> syncPlayerKeeper()
+            ACTION_REFRESH_KEEPER -> syncPlayerKeeper(force = true)
+            else -> {
+                // Avoid start+refresh storms: only bootstrap keeper if missing.
+                if (Prefs.keepPlayerService && playerKeeper == null) {
+                    syncPlayerKeeper(force = false)
+                }
+            }
         }
-        syncPlayerKeeper()
         updateNotification()
         if (!Prefs.shouldRunService()) {
             stopSelf()
@@ -72,11 +77,11 @@ class BtMonitorService : Service() {
         super.onDestroy()
     }
 
-    private fun syncPlayerKeeper() {
+    private fun syncPlayerKeeper(force: Boolean) {
         if (Prefs.keepPlayerService) {
             if (playerKeeper == null) {
                 playerKeeper = PlayerServiceKeeper(applicationContext).also { it.start() }
-            } else {
+            } else if (force) {
                 playerKeeper?.refresh()
             }
         } else {

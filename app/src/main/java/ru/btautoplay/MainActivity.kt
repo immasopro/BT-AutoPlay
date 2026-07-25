@@ -104,6 +104,16 @@ class MainActivity : AppCompatActivity() {
             openAppSettings()
         }
 
+        binding.notificationListenerButton.setOnClickListener {
+            MediaNotificationListener.openSettings(this)
+            Toast.makeText(
+                this,
+                "Включите BT AutoPlay в списке доступа к уведомлениям",
+                Toast.LENGTH_LONG
+            ).show()
+            EventLog.add("Открыты настройки Notification Listener")
+        }
+
         binding.clearLogButton.setOnClickListener {
             EventLog.clear()
             binding.logText.text = EventLog.text()
@@ -126,6 +136,7 @@ class MainActivity : AppCompatActivity() {
         EventLog.addListener(logListener)
         binding.logText.text = EventLog.text()
         refreshTargetLabel()
+        updateStatus()
     }
 
     override fun onStop() {
@@ -143,9 +154,6 @@ class MainActivity : AppCompatActivity() {
     private fun syncService() {
         if (Prefs.shouldRunService()) {
             BtMonitorService.start(this)
-            if (Prefs.keepPlayerService) {
-                BtMonitorService.refreshKeeper(this)
-            }
         } else {
             BtMonitorService.stop(this)
         }
@@ -158,8 +166,13 @@ class MainActivity : AppCompatActivity() {
             if (Prefs.keepPlayerService) add("keeper")
         }.joinToString("+").ifBlank { "idle" }
         val service = if (Prefs.shouldRunService()) "служба работает ($modes)" else "служба остановлена"
+        val notif = if (MediaNotificationListener.isEnabled(this)) {
+            "NL: ok"
+        } else {
+            "NL: выкл"
+        }
         binding.statusText.text =
-            "Target: ${Prefs.targetPackage}\nВыбрано устройств: $selected · $service"
+            "Target: ${Prefs.targetPackage}\nВыбрано устройств: $selected · $service · $notif"
     }
 
     private fun refreshTargetLabel() {

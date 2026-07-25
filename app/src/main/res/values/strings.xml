@@ -15,5 +15,6 @@
     <string name="pick_target_title">Целевое приложение</string>
     <string name="pick_target_hint">Выберите плеер, который нужно поднимать и держать для Origin Player.</string>
     <string name="pick_target_search">Поиск по имени или package</string>
-    <string name="permission_hint">Как у MiCTS: выдайте уведомления, автозапуск и работу в фоне без ограничений — иначе на OriginOS служба будет убита.</string>
+    <string name="permission_hint">Как у MiCTS: уведомления, автозапуск, фон без ограничений. Для MediaSession/Origin-диагностики включите доступ к уведомлениям (Notification Listener).</string>
+    <string name="notification_listener_button">Доступ к уведомлениям (MediaSession)</string>
 </resources>

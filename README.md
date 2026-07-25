@@ -6,50 +6,18 @@ Community-утилита для Vivo X200 Ultra (CN / OriginOS) и похожи�
 1. при подключении выбранного BT поднимает плеер и шлёт Play;
 2. (опционально) держит MediaBrowserService плеера живым, чтобы **Origin Player** и AVRCP могли слать команды без ручного открытия приложения.
 
-## Target в v1.2.2
+## Target в v1.2.3
 
 - Application ID: `ru.btautoplay`
-- Имя: **BT AutoPlay**
-- Целевой плеер: выбирается в UI (по умолчанию `com.spotify.music`)
-- Keeper: обычный MediaBrowser если есть; для Звука (только `AndroidAutoMediaBrowserService`) — **process bind keep-alive** + cold wake
-- BT-триггер: ACL + A2DP/Headset `CONNECTION_STATE_CHANGED`
+- Keeper для Звука: process bind (AA MediaBrowser недоступен)
+- Для чтения MediaSession нужен **Notification Listener** (кнопка в UI)
+- Без шторма start/refresh при включении keeper
+- BT-триггер: ACL + A2DP/Headset
 
-Мод Звука (package как у Spotify):  
-https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
+Скачать: https://github.com/immasopro/BT-AutoPlay/releases/tag/v1.2.3  
+APK: https://github.com/immasopro/BT-AutoPlay/releases/download/v1.2.3/BT-AutoPlay-1.2.3.apk
 
-> Если целевой package — `com.spotify.music` и установлен **оригинальный Spotify**, AutoPlay запустит его. На время теста Spotify лучше удалить, если нужен мод Звука.
-
-## Что умеет
-
-- выбор **целевого приложения**;
-- BT AutoPlay при connect выбранных устройств;
-- keeper: bind к `MediaBrowserService` плеера + `prepare()`, watchdog reconnect;
-- foreground-служба + автозапуск после перезагрузки (если включён любой из двух режимов);
-- задержка перед Play, «Тест Play», лог.
-
-## Установка и разрешения (как у MiCTS)
-
-1. (Опционально) Установите [мод Звука](https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582) с package `com.spotify.music`.
-2. Установите `BT AutoPlay` (`ru.btautoplay`).
-3. Выдайте: уведомления, Bluetooth, **автозапуск**, **фон без ограничений**.
-4. Выберите целевой плеер.
-5. Включите нужные тумблеры:
-   - BT AutoPlay — для магнитолы;
-   - «Запускать службу…» — чтобы Origin Player в шторке видел сессию плеера.
-6. Один раз вручную откройте плеер / проверьте его фон.
-
-## Готовый APK
-
-Скачать с Releases (кнопка Assets):  
-https://github.com/immasopro/BT-AutoPlay/releases/tag/v1.2.2
-
-Прямая ссылка:  
-https://github.com/immasopro/BT-AutoPlay/releases/download/v1.2.2/BT-AutoPlay-1.2.2.apk
-
-Репозиторий **private** — нужен вход в GitHub под аккаунтом с доступом.  
-APK подписан debug-keystore (для личного/community-теста).
-
-Также в репо: [`releases/BT-AutoPlay-1.2.2.apk`](releases/BT-AutoPlay-1.2.2.apk)
+Также в репо: [`releases/BT-AutoPlay-1.2.3.apk`](releases/BT-AutoPlay-1.2.3.apk)
 
 ## Сборка
 
