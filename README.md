@@ -36,8 +36,14 @@ https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
 
 ## Готовый APK
 
-Скачать: [`releases/Zvuk-BT-AutoPlay-1.0.0.apk`](releases/Zvuk-BT-AutoPlay-1.0.0.apk)  
-(подписан debug-keystore — для личного/community-теста; для магазина нужна своя release-подпись).
+Скачать с Releases (кнопка Assets):  
+https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/tag/v1.0.0
+
+Прямая ссылка на файл:  
+https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/download/v1.0.0/Zvuk-BT-AutoPlay-1.0.0.apk
+
+Репозиторий **private** — нужен вход в GitHub под аккаунтом с доступом.  
+APK подписан debug-keystore (для личного/community-теста; для магазина нужна своя release-подпись).
 
 ## Сборка
 
