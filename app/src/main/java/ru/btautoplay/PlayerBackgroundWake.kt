@@ -39,13 +39,15 @@ object PlayerBackgroundWake {
             }
         }
 
-        if (!any && Prefs.allowForegroundLaunch) {
-            return launchForeground(app, targetPackage)
-        }
-        if (!any) {
+        if (Prefs.allowForegroundLaunch) {
+            // User allowed UI recovery — use it when there is still no live session.
+            if (session == null) {
+                any = launchForeground(app, targetPackage) || any
+            }
+        } else if (!any) {
             EventLog.add(
                 "Wake: фоновый старт без UI; " +
-                    "если сессии нет — включите «Открывать плеер на экране» или откройте плеер вручную один раз"
+                    "если сессии нет — включите «Открывать плеер на весь экран» или откройте плеер вручную один раз"
             )
         }
         return any
