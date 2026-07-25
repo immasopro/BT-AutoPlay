@@ -9,7 +9,7 @@
     <string name="service_notification_disabled">Агент выключен</string>
     <string name="switch_bt_autoplay">Автозапуск при подключении BT</string>
     <string name="switch_keep_player_service">Запускать службу выбранного плеера</string>
-    <string name="keep_player_service_hint">Пока служба BT AutoPlay работает, поднимает MediaBrowserService целевого плеера и держит его готовым к командам Origin Player / AVRCP.</string>
+    <string name="keep_player_service_hint">Держит выбранный плеер «тёплым» для Origin Player. Если у плеера только Android Auto MediaBrowser (как у мода Звука) — используется process bind + редкий cold wake, а не MediaBrowser-протокол.</string>
     <string name="target_package_note">Плеер для BT AutoPlay и для keeper-режима. По умолчанию: com.spotify.music (мод Звука).</string>
     <string name="pick_target_button">Выбрать приложение</string>
     <string name="pick_target_title">Целевое приложение</string>

@@ -6,15 +6,12 @@ Community-утилита для Vivo X200 Ultra (CN / OriginOS) и похожи�
 1. при подключении выбранного BT поднимает плеер и шлёт Play;
 2. (опционально) держит MediaBrowserService плеера живым, чтобы **Origin Player** и AVRCP могли слать команды без ручного открытия приложения.
 
-## Target в v1.2.1
+## Target в v1.2.2
 
 - Application ID: `ru.btautoplay`
 - Имя: **BT AutoPlay**
 - Целевой плеер: выбирается в UI (по умолчанию `com.spotify.music`)
-- Режимы:
-  - **Автозапуск при подключении BT**
-  - **Запускать службу выбранного плеера** (MediaBrowser keeper для Origin Player)
-- Keeper: перебирает MediaBrowserService кандидатов, **Android Auto** в конец (они отклоняют обычных клиентов), backoff вместо шторма ретраев
+- Keeper: обычный MediaBrowser если есть; для Звука (только `AndroidAutoMediaBrowserService`) — **process bind keep-alive** + cold wake
 - BT-триггер: ACL + A2DP/Headset `CONNECTION_STATE_CHANGED`
 
 Мод Звука (package как у Spotify):  
@@ -44,15 +41,15 @@ https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
 ## Готовый APK
 
 Скачать с Releases (кнопка Assets):  
-https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/tag/v1.2.1
+https://github.com/immasopro/BT-AutoPlay/releases/tag/v1.2.2
 
 Прямая ссылка:  
-https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/download/v1.2.1/BT-AutoPlay-1.2.1.apk
+https://github.com/immasopro/BT-AutoPlay/releases/download/v1.2.2/BT-AutoPlay-1.2.2.apk
 
 Репозиторий **private** — нужен вход в GitHub под аккаунтом с доступом.  
 APK подписан debug-keystore (для личного/community-теста).
 
-Также в репо: [`releases/BT-AutoPlay-1.2.1.apk`](releases/BT-AutoPlay-1.2.1.apk)
+Также в репо: [`releases/BT-AutoPlay-1.2.2.apk`](releases/BT-AutoPlay-1.2.2.apk)
 
 ## Сборка
 
