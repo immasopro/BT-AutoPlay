@@ -19,6 +19,14 @@ APK: https://github.com/immasopro/BT-AutoPlay/releases/download/v1.2.6/BT-AutoPl
 
 Также в репо: [`releases/BT-AutoPlay-1.2.6.apk`](releases/BT-AutoPlay-1.2.6.apk)
 
+## Экран настроек (аннотированный)
+
+Краткий мануал по опциям UI:
+
+![BT AutoPlay — экран настроек](docs/settings-annotated.png)
+
+Исходник макета: [`docs/settings-annotated.html`](docs/settings-annotated.html)
+
 ## Сборка
 
 ```bash
