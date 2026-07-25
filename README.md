@@ -34,6 +34,11 @@ https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
 4. В приложении отметьте магнитолу, включите тумблер автозапуска.
 5. Один раз вручную запустите Звук и проверьте фон/уведомления у самого плеера.
 
+## Готовый APK
+
+Скачать: [`releases/Zvuk-BT-AutoPlay-1.0.0.apk`](releases/Zvuk-BT-AutoPlay-1.0.0.apk)  
+(подписан debug-keystore — для личного/community-теста; для магазина нужна своя release-подпись).
+
 ## Сборка
 
 ```bash
