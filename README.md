@@ -4,10 +4,11 @@ Community-утилита для Vivo X200 Ultra (CN / OriginOS) и похожи�
 
 **Идея:** при подключении выбранного Bluetooth-устройства (магнитола, гарнитура) приложение поднимает плеер и отправляет Play — чтобы сессия ожила и дальше работали кнопки AVRCP.
 
-## Target в v1.0
+## Target в v1.0.1
 
 - Application ID: `ru.zvuk.btautoplay`
 - Плеер: **`com.spotify.music`** (модальная сборка Звука с подменой package)
+- BT-триггер: ACL + A2DP/Headset `CONNECTION_STATE_CHANGED` (manifest `exported=true` + динамический receiver в FGS)
 
 Мод Звука (package как у Spotify):  
 https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
@@ -33,6 +34,19 @@ https://4pda.to/forum/index.php?showtopic=1098336&view=findpost&p=144372582
    - **фон без ограничений** / игнор оптимизации батареи.
 4. В приложении отметьте магнитолу, включите тумблер автозапуска.
 5. Один раз вручную запустите Звук и проверьте фон/уведомления у самого плеера.
+
+## Готовый APK
+
+Скачать с Releases (кнопка Assets):  
+https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/tag/v1.0.1
+
+Прямая ссылка:  
+https://github.com/immasopro/Zvuk-BT-AutoPlay/releases/download/v1.0.1/Zvuk-BT-AutoPlay-1.0.1.apk
+
+Репозиторий **private** — нужен вход в GitHub под аккаунтом с доступом.  
+APK подписан debug-keystore (для личного/community-теста).
+
+Также в репо: [`releases/Zvuk-BT-AutoPlay-1.0.1.apk`](releases/Zvuk-BT-AutoPlay-1.0.1.apk)
 
 ## Сборка
 

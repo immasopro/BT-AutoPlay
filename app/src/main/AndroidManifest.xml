@@ -49,11 +49,15 @@
             </intent-filter>
         </receiver>
 
+        <!-- exported=true required: BT stack is not system UID; exported=false drops ACL/A2DP. -->
         <receiver
             android:name=".BtConnectReceiver"
-            android:exported="false">
+            android:exported="true"
+            android:enabled="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
+                <action android:name="android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
     </application>
