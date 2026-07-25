@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "ru.zvuk.btautoplay"
+    namespace = "ru.btautoplay"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "ru.zvuk.btautoplay"
+        applicationId = "ru.btautoplay"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.1.1"
     }
 
     buildTypes {

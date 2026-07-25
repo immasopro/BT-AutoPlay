@@ -1,4 +1,4 @@
-package ru.zvuk.btautoplay
+package ru.btautoplay
 
 import android.app.Application
 

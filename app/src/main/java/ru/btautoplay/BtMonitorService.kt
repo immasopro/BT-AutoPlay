@@ -1,4 +1,4 @@
-package ru.zvuk.btautoplay
+package ru.btautoplay
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -14,6 +14,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
 class BtMonitorService : Service() {
+    private var btReceiver: BtConnectReceiver? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -21,18 +23,45 @@ class BtMonitorService : Service() {
         Prefs.init(this)
         EventLog.init(this)
         startAsForeground()
-        EventLog.add("Служба запущена")
+        registerBtReceiver()
+        EventLog.add("Служба запущена (BT receiver active)")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startAsForeground()
+        if (btReceiver == null) {
+            registerBtReceiver()
+        }
         updateNotification()
         return START_STICKY
     }
 
     override fun onDestroy() {
+        unregisterBtReceiver()
         EventLog.add("Служба остановлена")
         super.onDestroy()
+    }
+
+    private fun registerBtReceiver() {
+        if (btReceiver != null) return
+        val receiver = BtConnectReceiver()
+        try {
+            BtConnectReceiver.register(this, receiver)
+            btReceiver = receiver
+            EventLog.add("Динамический BT receiver зарегистрирован")
+        } catch (t: Throwable) {
+            EventLog.add("Не удалось зарегистрировать BT receiver: ${t.message}")
+        }
+    }
+
+    private fun unregisterBtReceiver() {
+        val receiver = btReceiver ?: return
+        try {
+            unregisterReceiver(receiver)
+        } catch (_: Throwable) {
+            // already unregistered
+        }
+        btReceiver = null
     }
 
     private fun startAsForeground() {

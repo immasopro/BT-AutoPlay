@@ -1,4 +1,4 @@
-package ru.zvuk.btautoplay
+package ru.btautoplay
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -7,7 +7,7 @@ import java.util.Date
 import java.util.Locale
 
 object EventLog {
-    private const val PREFS = "zvuk_bt_autoplay_log"
+    private const val PREFS = "bt_autoplay_log"
     private const val KEY_LINES = "lines"
     private const val MAX_LINES = 80
 
