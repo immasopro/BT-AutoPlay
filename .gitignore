@@ -8,5 +8,6 @@
 captures/
 *.apk
 !releases/*.apk
+*.apk.idsig
 *.ap_
 *.dex

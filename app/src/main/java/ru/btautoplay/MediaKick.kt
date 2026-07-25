@@ -1,4 +1,4 @@
-package ru.zvuk.btautoplay
+package ru.btautoplay
 
 import android.content.Context
 import android.content.Intent
@@ -16,18 +16,19 @@ object MediaKick {
 
     fun kick(context: Context, reason: String) {
         val app = context.applicationContext
-        EventLog.add("Kick ($reason) → ${Prefs.TARGET_PACKAGE}")
+        val targetPackage = Prefs.targetPackage
+        EventLog.add("Kick ($reason) → $targetPackage")
 
-        if (!isPackageInstalled(app, Prefs.TARGET_PACKAGE)) {
-            EventLog.add("Пакет ${Prefs.TARGET_PACKAGE} не установлен")
+        if (!isPackageInstalled(app, targetPackage)) {
+            EventLog.add("Пакет $targetPackage не установлен")
             return
         }
 
-        launchTarget(app)
+        launchTarget(app, targetPackage)
         val delay = Prefs.delayMs
         EventLog.add("Жду ${delay} мс перед Play")
         mainHandler.postDelayed({
-            sendPlay(app)
+            sendPlay(app, targetPackage)
         }, delay)
     }
 
@@ -40,10 +41,10 @@ object MediaKick {
         }
     }
 
-    private fun launchTarget(context: Context) {
-        val launch = context.packageManager.getLaunchIntentForPackage(Prefs.TARGET_PACKAGE)
+    private fun launchTarget(context: Context, targetPackage: String) {
+        val launch = context.packageManager.getLaunchIntentForPackage(targetPackage)
         if (launch == null) {
-            EventLog.add("Нет launch Intent для ${Prefs.TARGET_PACKAGE}")
+            EventLog.add("Нет launch Intent для $targetPackage")
             return
         }
         launch.addFlags(
@@ -58,14 +59,14 @@ object MediaKick {
         }
     }
 
-    private fun sendPlay(context: Context) {
+    private fun sendPlay(context: Context, targetPackage: String) {
         var playedViaSession = false
         try {
             val msm = context.getSystemService(MediaSessionManager::class.java)
             val controllers: List<MediaController> =
                 msm?.getActiveSessions(null).orEmpty()
             val target = controllers.firstOrNull {
-                it.packageName == Prefs.TARGET_PACKAGE
+                it.packageName == targetPackage
             }
             if (target != null) {
                 target.transportControls.play()

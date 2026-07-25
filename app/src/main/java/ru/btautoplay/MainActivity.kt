@@ -1,4 +1,4 @@
-package ru.zvuk.btautoplay
+package ru.btautoplay
 
 import android.Manifest
 import android.bluetooth.BluetoothManager
@@ -13,7 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
-import ru.zvuk.btautoplay.databinding.ActivityMainBinding
+import ru.btautoplay.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
@@ -31,6 +31,13 @@ class MainActivity : AppCompatActivity() {
             refreshDevices()
             syncService()
         }
+        updateStatus()
+    }
+
+    private val pickTargetLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        refreshTargetLabel()
         updateStatus()
     }
 
@@ -65,6 +72,10 @@ class MainActivity : AppCompatActivity() {
             updateStatus()
         }
 
+        binding.pickTargetButton.setOnClickListener {
+            pickTargetLauncher.launch(Intent(this, TargetAppPickerActivity::class.java))
+        }
+
         binding.refreshDevicesButton.setOnClickListener {
             ensureRuntimePermissions()
             refreshDevices()
@@ -90,6 +101,7 @@ class MainActivity : AppCompatActivity() {
 
         ensureRuntimePermissions()
         refreshDevices()
+        refreshTargetLabel()
         syncService()
         updateStatus()
         binding.logText.text = EventLog.text()
@@ -99,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         EventLog.addListener(logListener)
         binding.logText.text = EventLog.text()
+        refreshTargetLabel()
     }
 
     override fun onStop() {
@@ -117,7 +130,6 @@ class MainActivity : AppCompatActivity() {
         if (Prefs.enabled) {
             BtMonitorService.start(this)
         } else {
-            // Keep service optional when disabled — stop to reduce battery noise.
             BtMonitorService.stop(this)
         }
     }
@@ -126,7 +138,19 @@ class MainActivity : AppCompatActivity() {
         val selected = Prefs.selectedMacs().size
         val service = if (Prefs.enabled) "служба должна работать" else "служба остановлена"
         binding.statusText.text =
-            "Target: ${Prefs.TARGET_PACKAGE}\nВыбрано устройств: $selected · $service"
+            "Target: ${Prefs.targetPackage}\nВыбрано устройств: $selected · $service"
+    }
+
+    private fun refreshTargetLabel() {
+        val pkg = Prefs.targetPackage
+        val label = try {
+            val info = packageManager.getApplicationInfo(pkg, 0)
+            packageManager.getApplicationLabel(info)?.toString() ?: pkg
+        } catch (_: PackageManager.NameNotFoundException) {
+            "$pkg (не установлено)"
+        }
+        binding.targetAppLabel.text = label
+        binding.targetAppPackage.text = pkg
     }
 
     private fun refreshDevices() {
